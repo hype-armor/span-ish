@@ -157,7 +157,9 @@ async function assertCardFits(page, where) {
     for (const el of [card, ...card.querySelectorAll("*")]) {
       if (el.closest(".tablewrap")) continue; // a wide table scrolls sideways on purpose
       const style = getComputedStyle(el);
-      const clipsY = style.overflowY !== "visible";
+      /* Answered cards can scroll vertically when their content does not fit. */
+      const answeredBody = el.classList.contains("mission-body") && card.dataset.answered === "true" && style.overflowY === "auto";
+      const clipsY = style.overflowY !== "visible" && !answeredBody;
       const clipsX = style.overflowX !== "visible";
       if (clipsY && el.scrollHeight - el.clientHeight > 1 && el.clientHeight > 0) {
         out.push(`${el.className || el.tagName} clips ${el.scrollHeight - el.clientHeight}px off the bottom`);
@@ -1005,6 +1007,63 @@ async function assertScrolls(page, where) {
       return items.imported?.right === 2 && !items.example;
     });
     pass('confirmed replacement updates the save');
+    await context.close();
+  }
+
+  /* A long Los Cimientos card must not paint its choices over feedback.
+     When space is short, the full feedback must be reachable by scrolling. */
+  for (const viewport of [{ width: 360, height: 640 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
+    const context = await browser.newContext({ viewport });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      let a = 12;
+      Math.random = () => {
+        a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html', { waitUntil: 'load' });
+    await tab.waitForSelector('.map-screen .node');
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
+    await tab.waitForTimeout(120);
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    await tab.waitForSelector('.region-screen');
+    await tab.click('.stage-btn:not([disabled])');
+    await tab.waitForSelector('.mission');
+    const prompt = await tab.$eval('.prompt', (el) => el.textContent);
+    if (!prompt.includes('¿qué?')) fail(`seeded overlap test selected an unexpected card: ${prompt}`);
+    await tab.click('.opt:not([disabled])');
+    await settled(tab);
+    const overlap = await tab.evaluate(() => {
+      const options = [...document.querySelectorAll('.opts .opt')];
+      const feedback = document.querySelector('.feedback');
+      return Math.max(...options.map((el) => el.getBoundingClientRect().bottom)) - feedback.getBoundingClientRect().top;
+    });
+    if (overlap > 1) fail(`answered choices overlap feedback by ${Math.round(overlap)}px`);
+    else if (await assertCardFits(tab, `long answered Los Cimientos card at ${viewport.width}×${viewport.height}`)) pass(`long answered choices do not overlap feedback at ${viewport.width}×${viewport.height}`);
+    const needsScroll = await tab.$eval('.mission-body', (el) => el.scrollHeight > el.clientHeight + 1);
+    if (needsScroll) {
+      await tab.focus('.mission-body');
+      await tab.keyboard.press('Space');
+      await tab.waitForTimeout(300);
+      const state = await tab.$eval('.mission-body', (el) => ({ scrolled: el.scrollTop > 0, answered: el.closest('.mission').dataset.answered }));
+      if (!state.scrolled || state.answered !== 'true') fail(`Space did not scroll the answered card at ${viewport.width}×${viewport.height}`);
+    }
+    const reached = await tab.$eval('.mission-body', (el) => {
+      el.scrollTop = el.scrollHeight;
+      const feedback = el.querySelector('.feedback').getBoundingClientRect();
+      return feedback.bottom <= el.getBoundingClientRect().bottom + 1;
+    });
+    if (!reached) fail(`feedback cannot be reached at ${viewport.width}×${viewport.height}`);
+    const footerVisible = await tab.$eval('.mission-foot button', (el) => {
+      const r = el.getBoundingClientRect();
+      return r.bottom <= innerHeight && r.top >= 0;
+    });
+    if (!footerVisible) fail(`Next button is not visible at ${viewport.width}×${viewport.height}`);
     await context.close();
   }
 
