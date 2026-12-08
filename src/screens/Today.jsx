@@ -64,9 +64,11 @@ export function TodayScreen({ game, progress, summary, onRegion }) {
               <div className="tile-x">
                 {streak.count === 0
                   ? "Clear the goal today to start one."
-                  : streak.atRisk
-                    ? "Not cleared yet today."
-                    : "Cleared today."}
+                  : streak.thawing
+                    ? "Meet today’s goal to use a grace day and keep your streak."
+                    : streak.atRisk
+                      ? "Not cleared yet today."
+                      : "Cleared today."}
                 {game.streak.freezes > 0 && ` · ${game.streak.freezes} grace day${game.streak.freezes === 1 ? "" : "s"} banked`}
               </div>
             </div>
