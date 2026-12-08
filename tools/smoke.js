@@ -968,6 +968,43 @@ async function assertScrolls(page, where) {
   }
   await seeded.close();
 
+  /* Best scores use different units. Keep their labels readable on narrow screens. */
+  {
+    const scoreContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await noWebfont(scoreContext);
+    const save = JSON.parse(UNLOCKED);
+    const scores = [83, 75, 14, 100];
+    save.game.regions.rules = cleared(4);
+    STAGES.forEach((stage, i) => { save.game.regions.rules.stages[stage].best = scores[i]; });
+    await scoreContext.addInitScript((progress) => localStorage.setItem("mx-pwa:mx:progress", progress), JSON.stringify(save));
+    const tab = await scoreContext.newPage();
+    await tab.goto(base + "/index.html");
+    await tab.locator('.map-cell:has(.node-label:text-is("Los Cimientos")) .node').click();
+    const labels = tab.locator(".stage-best");
+    const expected = ["Best: 83% correct", "Best: 75% correct", "Best: 14 correct", "Best: 100 HP removed"];
+    for (const width of [390, 280]) {
+      await tab.setViewportSize({ width, height: 844 });
+      const actual = await labels.allTextContents();
+      if (JSON.stringify(actual) !== JSON.stringify(expected)) fail(`best scores omit or mislabel their units at ${width}px`);
+      else if (await labels.evaluateAll((nodes) => nodes.some((label) => {
+        const row = label.closest(".stage-btn");
+        const scroller = label.closest(".scroll-box");
+        return row.scrollWidth > row.clientWidth + 1 || scroller.scrollWidth > scroller.clientWidth + 1;
+      }))) {
+        fail(`a best-score label overflows at ${width}px`);
+      } else pass(`best-score units fit at ${width}px`);
+    }
+    await tab.setViewportSize({ width: 390, height: 844 });
+    await tab.addStyleTag({ content: ".stage-text b, .stage-text b em, .stage-text > em, .stage-best { font-size: 24px; }" });
+    if (await labels.evaluateAll((nodes) => nodes.some((label) => {
+      const row = label.closest(".stage-btn");
+      const scroller = label.closest(".scroll-box");
+      return row.scrollWidth > row.clientWidth + 1 || scroller.scrollWidth > scroller.clientWidth + 1;
+    }))) fail("enlarged stage text causes horizontal overflow");
+    else pass("enlarged stage text fits at 390px");
+    await scoreContext.close();
+  }
+
   /* The accent bar must be reachable and usable without a pointer. */
   {
     const context = await browser.newContext();
