@@ -17,6 +17,21 @@ const LABELS = {
 const LEECH_THRESHOLD = 3;
 
 export function Diagnostics({ progress }) {
+  const arena = progress.scores.mixed;
+  return (
+    <>
+      <ScheduleDiagnostics progress={progress} />
+      {arena?.total > 0 && (
+        <div className="panel">
+          <div className="card-k">La Arena · mixed practice</div>
+          <div className="card-v">{arena.total} answered · {Math.round((100 * arena.right) / arena.total)}% correct</div>
+        </div>
+      )}
+    </>
+  );
+}
+
+function ScheduleDiagnostics({ progress }) {
   /* Ids are not readable. Label by the prompt rather than the answer: on a
      multiple-choice card the answer is "el" or "la", which identifies nothing.
      Dictation has no visible prompt, so fall back to what is said. */

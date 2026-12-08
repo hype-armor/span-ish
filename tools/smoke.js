@@ -1171,6 +1171,36 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Mixed Arena accuracy is separate from topic accuracy and review bands. */
+  for (const scenario of ['topic and Arena answers', 'legacy Arena answers only', 'zero Arena answers', 'no Arena score']) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    if (scenario === 'topic and Arena answers' || scenario === 'zero Arena answers') {
+      save.scores.rules = { right: 6, total: 6, best: 6 };
+      save.scores.gender = { right: 1, total: 2, best: 1 };
+      save.reviews.new = { right: 7, wrong: 1 };
+    }
+    const hasArena = scenario === 'topic and Arena answers' || scenario === 'legacy Arena answers only';
+    const arenaRight = scenario === 'legacy Arena answers only' ? 0 : 1;
+    if (hasArena) save.scores.mixed = { right: arenaRight, total: 12, best: arenaRight };
+    if (scenario === 'zero Arena answers') save.scores.mixed = { right: 0, total: 0, best: 0 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.getByText('How the schedule is doing', { exact: true }).waitFor();
+    const arena = tab.locator('.panel').filter({ has: tab.getByText('La Arena · mixed practice', { exact: true }) });
+    const topicTable = tab.getByRole('table').filter({ has: tab.getByRole('columnheader', { name: 'Topic', exact: true }) });
+    const rows = await topicTable.locator('tbody tr').evaluateAll((nodes) => nodes.map((row) => [...row.cells].map((cell) => cell.textContent)));
+    const expectedRows = save.scores.rules ? [['gender', '2', '50%'], ['rules', '6', '100%']] : [];
+    if ((await arena.count()) !== Number(hasArena)) fail(`Lab shows the wrong Arena report for ${scenario}`);
+    else if (hasArena && await arena.locator('.card-v').textContent() !== `12 answered · ${arenaRight ? 8 : 0}% correct`) fail(`Lab reports incorrect Arena totals for ${scenario}`);
+    else if (JSON.stringify(rows) !== JSON.stringify(expectedRows)) fail(`Lab changed the topic ranking or totals for ${scenario}`);
+    else pass(`Lab keeps Arena accuracy separate for ${scenario}`);
+    await context.close();
+  }
+
   /* Retired cards must not crowd current cards out of the diagnostics list. */
   {
     const context = await browser.newContext();
