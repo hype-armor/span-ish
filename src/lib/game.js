@@ -91,7 +91,7 @@ export const MODES = {
   },
   rapid: {
     id: "rapid", name: "Relámpago", en: "Lightning",
-    note: "A clock on the choices, and a combo that climbs while you stay right.",
+    note: "Choice cards are timed; typed answers have no timer. Build a combo with consecutive correct answers.",
   },
   ambush: {
     id: "ambush", name: "Emboscada", en: "Ambush",

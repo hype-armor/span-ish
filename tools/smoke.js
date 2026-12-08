@@ -495,6 +495,15 @@ async function assertScrolls(page, where) {
     await open.waitForSelector(".region-screen", { timeout: 5000 });
 
     const mode = await open.$eval('.stage-btn:nth-of-type(2)', (e) => e.dataset.mode);
+    if (region === 'Los Verbos' || region === 'La Calle') {
+      const note = await open.$eval('.stage-btn:nth-of-type(2) .stage-text > em', (e) => e.textContent);
+      if (!/typed answers.*no timer/i.test(note)) fail(`${region}: typed Lightning briefing does not say there is no timer`);
+      else pass(`${region}: typed Lightning briefing says there is no timer`);
+    }
+    if (region === 'Los Cimientos') {
+      const note = await open.$eval('.stage-btn:nth-of-type(2) .stage-text > em', (e) => e.textContent);
+      if (!/choice cards are timed/i.test(note)) fail('choice Lightning briefing omits its clock');
+    }
     await open.click('.stage-btn:nth-of-type(2)');
     await open.waitForSelector(".mission", { timeout: 5000 });
 
