@@ -907,6 +907,56 @@ async function assertScrolls(page, where) {
   }
   await seeded.close();
 
+  /* Replacing a backup is destructive and needs an explicit second action. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.items.example = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 3, due: 1, last: 1, lapses: 0 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html', { waitUntil: 'load' });
+    await tab.waitForSelector('.map-screen');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.click('button:has-text("Paste to restore")');
+    const input = tab.locator('textarea[aria-label="Progress data"]');
+    await input.fill(JSON.stringify({ items: true }));
+    await tab.click('button:has-text("Replace everything")');
+    if (await tab.locator('button:has-text("Confirm replacement")').count()) fail('invalid items armed replacement');
+    await input.fill(JSON.stringify({ items: {} }));
+    await tab.click('button:has-text("Replace everything")');
+    const before = await tab.evaluate(() => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')));
+    if (!before.items.example) fail('replacement changed the save before confirmation');
+    else pass('replacement does not change the save before confirmation');
+    if (!(await tab.locator('button:has-text("Cancel")').evaluate((el) => el === document.activeElement))) fail('replacement warning did not focus Cancel');
+    await tab.keyboard.press('Tab');
+    if (!(await tab.locator('button:has-text("Confirm replacement")').evaluate((el) => el === document.activeElement))) fail('Tab did not move from Cancel to Confirm');
+    await tab.click('button:has-text("Cancel")');
+    if (await tab.locator('button:has-text("Confirm replacement")').count()) fail('cancel did not disarm replacement');
+    await tab.waitForFunction(() => document.activeElement?.textContent.includes('Replace everything'));
+    await tab.click('button:has-text("Replace everything")');
+    await input.fill(JSON.stringify({ items: { imported: { right: 2 } }, scores: {} }));
+    if (await tab.locator('button:has-text("Confirm replacement")').count()) fail('editing the paste did not disarm replacement');
+    await tab.click('button:has-text("Replace everything")');
+    const other = await context.newPage();
+    await other.goto(base + '/index.html', { waitUntil: 'load' });
+    await other.evaluate(() => {
+      const key = 'mx-pwa:mx:progress';
+      localStorage.setItem(key, localStorage.getItem(key) + ' ');
+    });
+    await tab.waitForFunction(() => !document.querySelector('button[aria-describedby="replace-warning"]'));
+    pass('another tab changing the save disarms replacement');
+    await other.close();
+    await tab.click('button:has-text("Replace everything")');
+    await tab.click('button:has-text("Confirm replacement")');
+    await tab.waitForFunction(() => {
+      const items = JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).items;
+      return items.imported?.right === 2 && !items.example;
+    });
+    pass('confirmed replacement updates the save');
+    await context.close();
+  }
+
   /* Phones keep :hover on whatever you last tapped — iOS especially — so a
      hover style there is not a hover, it is a mark left on the card. Chromium
      will not do that on its own, but CDP can force the pseudo-state, which asks

@@ -1,4 +1,4 @@
-import React, { useState } from "../react.js";
+import React, { useState, useEffect, useRef } from "../react.js";
 import { blank } from "../lib/srs.js";
 import { mergeProgress } from "../lib/merge.js";
 import { normaliseGame } from "../lib/game.js";
@@ -13,8 +13,30 @@ export function ProgressPanel({ progress, persist }) {
   const [text, setText] = useState("");
   const [status, setStatus] = useState(null);
   const [armed, setArmed] = useState(false);
+  const [replacement, setReplacement] = useState(null);
+  const replaceButton = useRef(null);
+  const cancelButton = useRef(null);
+
+  useEffect(() => { setReplacement(null); setArmed(false); }, [progress]);
+  useEffect(() => { if (replacement) cancelButton.current?.focus(); }, [replacement]);
+  useEffect(() => {
+    const onStorage = (event) => {
+      if (event.key === null || event.key === "mx-pwa:mx:progress") {
+        if (replacement) {
+          setStatus({ ok: false, msg: "Progress changed in another tab. Reload before reviewing or exporting the saved data." });
+          requestAnimationFrame(() => replaceButton.current?.focus());
+        }
+        setReplacement(null);
+        setArmed(false);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [replacement]);
 
   const copy = async () => {
+    setReplacement(null);
+    setArmed(false);
     const dump = JSON.stringify(progress);
     setText(dump);
     setOpen(true);
@@ -30,7 +52,7 @@ export function ProgressPanel({ progress, persist }) {
      version, so every field is re-derived rather than trusted. */
   const parsePasted = () => {
     const parsed = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object" || !parsed.items) throw new Error("shape");
+    if (!parsed || typeof parsed !== "object" || !parsed.items || typeof parsed.items !== "object" || Array.isArray(parsed.items)) throw new Error("shape");
 
     const items = {};
     for (const [id, raw] of Object.entries(parsed.items)) {
@@ -58,6 +80,8 @@ export function ProgressPanel({ progress, persist }) {
     setStatus({ ok: false, msg: "That doesn't parse as saved progress. Paste the whole exported string." });
 
   const merge = () => {
+    setReplacement(null);
+    setArmed(false);
     try {
       const incoming = parsePasted();
       const { progress: merged, added, updated } = mergeProgress(progress, incoming);
@@ -71,17 +95,32 @@ export function ProgressPanel({ progress, persist }) {
     }
   };
 
-  const replace = () => {
+  const prepareReplace = () => {
+    setReplacement(null);
+    setArmed(false);
     try {
-      const incoming = parsePasted();
-      persist(incoming);
-      setStatus({ ok: true, msg: `Replaced with ${Object.keys(incoming.items).length} items.` });
+      setReplacement(parsePasted());
+      setStatus(null);
     } catch {
       badPaste();
     }
   };
 
+  const confirmReplace = () => {
+    if (!replacement) return;
+    persist(replacement);
+    setStatus({ ok: true, msg: `Replaced with ${Object.keys(replacement.items).length} items.` });
+    setReplacement(null);
+    requestAnimationFrame(() => replaceButton.current?.focus());
+  };
+
+  const cancelReplace = () => {
+    setReplacement(null);
+    requestAnimationFrame(() => replaceButton.current?.focus());
+  };
+
   const reset = () => {
+    setReplacement(null);
     if (!armed) { setArmed(true); setStatus(null); return; }
     persist({ scores: {}, items: {}, reviews: {}, game: null });
     setArmed(false);
@@ -101,7 +140,7 @@ export function ProgressPanel({ progress, persist }) {
 
       <div className="actions">
         <button className="btn ghost" onClick={copy}>Copy progress</button>
-        <button className="btn quiet" onClick={() => { setText(""); setOpen(true); setStatus(null); }}>
+        <button className="btn quiet" onClick={() => { setReplacement(null); setArmed(false); setText(""); setOpen(true); setStatus(null); }}>
           Paste to restore
         </button>
         <button className="btn danger" onClick={reset}>
@@ -113,7 +152,7 @@ export function ProgressPanel({ progress, persist }) {
         <>
           <textarea
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => { setText(e.target.value); setReplacement(null); setArmed(false); }}
             spellCheck="false"
             aria-label="Progress data"
             placeholder="Paste exported progress here, then merge or replace."
@@ -122,17 +161,26 @@ export function ProgressPanel({ progress, persist }) {
             <button className="btn ghost" onClick={merge} disabled={!text.trim()}>
               Merge into this device
             </button>
-            <button className="btn quiet" onClick={replace} disabled={!text.trim()}>
-              Replace everything
-            </button>
-            <button className="btn quiet" onClick={() => setOpen(false)}>Close</button>
+            {!replacement && (
+              <button ref={replaceButton} className="btn quiet" onClick={prepareReplace} disabled={!text.trim()}>
+                Replace everything
+              </button>
+            )}
+            <button className="btn quiet" onClick={() => { setReplacement(null); setArmed(false); setOpen(false); }}>Close</button>
           </div>
+          {replacement && (
+            <div className="status" role="alert">
+              <p id="replace-warning">This will replace all progress on this device with {Object.keys(replacement.items).length} imported items. This cannot be undone.</p>
+              <div className="actions">
+                <button ref={cancelButton} className="btn quiet" aria-describedby="replace-warning" onClick={cancelReplace}>Cancel</button>
+                <button className="btn danger" onClick={confirmReplace}>Confirm replacement</button>
+              </div>
+            </div>
+          )}
         </>
       )}
 
-      {status && (
-        <div className="status" style={{ color: status.ok ? "var(--good)" : "var(--bad)" }}>{status.msg}</div>
-      )}
+      <div className={status ? "status" : undefined} role="status" aria-live="polite" style={status ? { color: status.ok ? "var(--good)" : "var(--bad)" } : undefined}>{status ? status.msg : ""}</div>
     </div>
   );
 }
