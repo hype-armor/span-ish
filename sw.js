@@ -3,7 +3,7 @@
    CACHE is written by `npm run build` — it is a hash of every file in SHELL
    below, so republishing changes it on its own and the stale cache is dropped.
    Don't edit it by hand; edit SHELL and rebuild. See tools/cache-name.js. */
-const CACHE = "mx-shortcuts-8ab07265f569";
+const CACHE = "mx-shortcuts-7ad2ce6ecfac";
 const SHELL = [
   "./",
   "./index.html",

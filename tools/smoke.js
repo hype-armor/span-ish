@@ -947,6 +947,54 @@ async function assertScrolls(page, where) {
   }
   await seeded.close();
 
+  /* The accent bar must be reachable and usable without a pointer. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html', { waitUntil: 'load' });
+    await tab.waitForSelector('.map-screen');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.waitForSelector('.region-screen');
+    await tab.click('.stage-btn[data-mode="forge"]');
+    await tab.waitForSelector('.answer-input');
+    const input = tab.locator('.answer-input');
+    await input.fill('casa');
+    await input.evaluate((el) => { el.focus(); el.setSelectionRange(1, 3); });
+    await tab.keyboard.press('Tab'); // Check
+    await tab.keyboard.press('Tab'); // first accent
+    const onAccent = await tab.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Insert á');
+    if (!onAccent) fail('the accent bar is not reachable by Tab');
+    else {
+      const chars = ['á', 'é', 'í', 'ó', 'ú', 'ñ', '¿', '¡'];
+      for (const ch of chars.slice(1)) {
+        await tab.keyboard.press('Tab');
+        if (await tab.evaluate(() => document.activeElement?.getAttribute('aria-label')) !== `Insert ${ch}`) fail(`Tab skipped accent ${ch}`);
+      }
+      for (const ch of chars.slice(0, -1).reverse()) {
+        await tab.keyboard.press('Shift+Tab');
+        if (await tab.evaluate(() => document.activeElement?.getAttribute('aria-label')) !== `Insert ${ch}`) fail(`Shift+Tab skipped accent ${ch}`);
+      }
+      await tab.keyboard.press('Space');
+      const inserted = await input.evaluate((el) => ({ value: el.value, start: el.selectionStart, end: el.selectionEnd, focused: document.activeElement === el }));
+      if (inserted.value !== 'cáa' || inserted.start !== 2 || inserted.end !== 2 || !inserted.focused) fail('keyboard accent insertion did not preserve selection and caret');
+      else pass('keyboard accent insertion replaces the selection and restores the caret');
+      await tab.keyboard.press('Tab');
+      await tab.keyboard.press('Tab');
+      await tab.keyboard.press('Enter');
+      await tab.waitForFunction(() => document.activeElement?.classList.contains('answer-input'));
+      if (await input.inputValue() !== 'cááa') fail('Enter did not insert a second accent at the caret');
+      else pass('all accents are keyboard reachable and Enter inserts at the caret');
+      await input.dispatchEvent('keydown', { key: 'Enter', repeat: true });
+      if (await tab.$('.feedback')) fail('a repeated Enter submitted the answer after accent insertion');
+      await tab.keyboard.type('x');
+      if (await input.inputValue() !== 'cááxa') fail('typing immediately after accent insertion lost a character');
+      else pass('typing after accent insertion is retained and repeated Enter does not submit');
+    }
+    await context.close();
+  }
+
   /* Drive a timed card with a controlled clock. A pause must preserve the
      remainder before and after the deadline. */
   {
