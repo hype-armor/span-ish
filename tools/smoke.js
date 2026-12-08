@@ -1441,6 +1441,52 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Follow system color changes until the learner selects a manual theme. */
+  {
+    const context = await browser.newContext({ colorScheme: 'light' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.waitForSelector('.map-screen');
+    const theme = tab.locator('.app');
+    if (await theme.getAttribute('data-theme') !== 'light') fail('the app did not start with the light system theme');
+    for (const scheme of ['dark', 'light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.waitForSelector(`.app[data-theme="${scheme}"]`, { timeout: 5000 });
+    }
+    if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:theme') !== null)) fail('following the system wrote a manual theme');
+    else pass('the app follows system theme changes without saving an override');
+
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.getByRole('button', { name: 'Dark', exact: true, pressed: true }).click();
+    await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'light');
+    await tab.evaluate(() => {
+      window.themeMediaChanges = 0;
+      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.themeMediaChanges++);
+    });
+    for (const [scheme, count] of [['light', 1], ['dark', 2]]) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.waitForFunction((expected) => window.themeMediaChanges === expected, count);
+      await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      if (await theme.getAttribute('data-theme') !== 'light') fail('a system theme change overrode the manual theme');
+    }
+    await tab.reload();
+    await tab.waitForSelector('.map-screen');
+    if (await theme.getAttribute('data-theme') !== 'light') fail('the saved light theme did not survive reload with a dark system theme');
+    else pass('a manual theme overrides system changes and survives reload');
+
+    await tab.evaluate(() => {
+      localStorage.setItem('mx-pwa:mx:theme', 'invalid');
+      localStorage.setItem('mx-pwa:mx-shortcuts:theme', 'light');
+    });
+    await tab.reload();
+    await tab.waitForSelector('.map-screen');
+    if (await theme.getAttribute('data-theme') !== 'light') fail('an invalid current theme hid the legacy manual choice');
+    else pass('a valid legacy manual theme survives an invalid current value');
+    await context.close();
+  }
+
   /* The motion control reports the saved preference, while the system's
      reduced-motion setting still wins. */
   {

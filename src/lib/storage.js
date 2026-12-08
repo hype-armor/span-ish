@@ -58,11 +58,11 @@ export function installStorage() {
 export const PROGRESS_KEYS = ["mx:progress", "mx-shortcuts:progress", "spanish-shortcuts:scores"];
 export const THEME_KEYS = ["mx:theme", "mx-shortcuts:theme"];
 
-export async function readFirst(keys) {
+export async function readFirst(keys, accepts = Boolean) {
   for (const key of keys) {
     try {
       const hit = await window.storage.get(key);
-      if (hit && hit.value) return hit.value;
+      if (hit && accepts(hit.value)) return hit.value;
     } catch {
       /* a storage that throws is the same as one that is empty */
     }
