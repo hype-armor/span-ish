@@ -36,7 +36,9 @@ const EMPTY = { scores: {}, items: {}, reviews: {}, game: null };
  * the document it is. components/Scroll.jsx is the second kind. */
 export function App() {
   const [progress, setProgress] = useState(EMPTY);
-  const [theme, setTheme] = useState("light");
+  const [manualTheme, setManualTheme] = useState(null);
+  const [systemTheme, setSystemTheme] = useState("light");
+  const theme = manualTheme ?? systemTheme;
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState({ at: "map" });
   const speak = useSpeech();
@@ -45,17 +47,26 @@ export function App() {
   const progressRef = useRef(progress);
   progressRef.current = progress;
 
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return;
+    const update = () => setSystemTheme(media.matches ? "dark" : "light");
+    update();
+    if (media.addEventListener) {
+      media.addEventListener("change", update);
+      return () => media.removeEventListener("change", update);
+    }
+    // Older Safari uses the MediaQueryList-specific listener methods.
+    media.addListener?.(update);
+    return () => media.removeListener?.(update);
+  }, []);
+
   /* Load once. Until this finishes, `loaded` keeps the save effect from
      writing the empty starting state over real history. */
   useEffect(() => {
     (async () => {
-      const savedTheme = await readFirst(THEME_KEYS);
-      const preferred =
-        savedTheme ||
-        (typeof window !== "undefined" && window.matchMedia
-          ? window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
-          : null);
-      setTheme(preferred || "light");
+      const savedTheme = await readFirst(THEME_KEYS, (value) => value === "light" || value === "dark");
+      setManualTheme(savedTheme);
 
       const savedProgress = await readFirst(PROGRESS_KEYS);
       let next = normalise(savedProgress ? safeParse(savedProgress) : null);
@@ -97,7 +108,7 @@ export function App() {
 
   const toggleTheme = async () => {
     const next = theme === "dark" ? "light" : "dark";
-    setTheme(next);
+    setManualTheme(next);
     try {
       await window.storage.set("mx:theme", next);
     } catch {
