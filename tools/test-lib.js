@@ -443,6 +443,18 @@ const srs = load("src/lib/srs.js");
     check("a quest reads its counter off the day", [quest.have, quest.done, quest.fraction], [12, true, 1]);
   }
 
+  {
+    const now = new Date(2026, 11, 8, 12).getTime();
+    const quest = g.questsFor(g.dayKey(now)).find((q) => q.id === "ear4");
+    check("the dictation quest names By Ear", /\bBy Ear\b/.test(quest.text), true);
+    const answers = [{ id: "correct", right: true, wasDue: true }, { id: "missed", right: false, wasDue: true }];
+    const run = { answers, region: "sound", score: { won: true }, now };
+    const recon = g.recordMission(g.freshGame(now), { ...run, mode: "plain", stage: "recon" });
+    const ear = g.recordMission(recon.game, { ...run, mode: "ear", stage: "signature" });
+    check("only correct By Ear answers count toward the dictation quest",
+      [g.questProgress(recon.game, quest).have, g.questProgress(ear.game, quest).have], [0, 1]);
+  }
+
   /* --- badges --- */
 
   {

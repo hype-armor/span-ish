@@ -489,7 +489,7 @@ const QUEST_POOL = [
   { id: "boss1", track: "boss", target: 1, text: "Beat a boss" },
   { id: "combo8", track: "combo", target: 8, text: "Reach a run of 8 right in a row" },
   { id: "combo12", track: "combo", target: 12, text: "Reach a run of 12 right in a row" },
-  { id: "ear4", track: "ear", target: 4, text: "Spell 4 dictation items correctly" },
+  { id: "ear4", track: "ear", target: 4, text: "Get 4 answers right in By Ear missions" },
   { id: "forge6", track: "forge", target: 6, text: "Forge 6 words from their English ending" },
   { id: "missions3", track: "missions", target: 3, text: "Finish 3 missions" },
 ];
