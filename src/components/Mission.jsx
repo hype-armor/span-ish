@@ -470,6 +470,8 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
                   onChange={(e) => setTyped(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
+                    // Some browsers report the IME commit as 229 after composition ends.
+                    if (e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
                     e.preventDefault();
                     if (e.repeat) return;
                     if (answered) advance(); else checkTyped();
