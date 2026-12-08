@@ -39,6 +39,15 @@ function check(name, actual, expected) {
   else fail(`${name}\n      expected ${e}\n      got      ${a}`);
 }
 
+/* ---------- typed answers ---------- */
+
+const { matches } = load("src/lib/text.js");
+check("normal grading accepts a decomposed accent", matches("nacio\u0301n", "nación", false), true);
+check("normal grading still accepts an unaccented answer", matches("nacion", "nación", false), true);
+check("dictation accepts a decomposed ñ", matches("an\u0303o", "año", true), true);
+check("dictation handles decomposed accepted variants", matches("año", ["años", "an\u0303o"], true), true);
+check("dictation still distinguishes n from ñ", matches("ano", "año", true), false);
+
 /* ---------- merging two devices ---------- */
 
 const { mergeProgress } = load("src/lib/merge.js");
