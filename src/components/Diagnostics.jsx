@@ -85,13 +85,13 @@ function ScheduleDiagnostics({ progress }) {
     <div className="panel">
       <div className="card-k">How the schedule is doing</div>
       <div className="card-v" style={{ maxWidth: "58ch" }}>
-        Every answer is filed under the gap that preceded it. A healthy schedule holds somewhere
-        around 85–90% at each interval: much higher and the gaps are shorter than they need to be,
-        much lower and material is being forgotten before it comes back. Judge a row only once it has
-        a few dozen answers behind it.
+        Day ranges show the scheduled interval, not the time since the last review. They can include
+        reviews you took early or late. First sight and just missed are separate groups.
+        For reviews taken on schedule, 85–90% is a rough guide. Judge a row only once it has
+        a few dozen answers.
       </div>
 
-      <Table head={["Gap before the review", "Answered", "Held"]}>
+      <Table head={["Scheduled interval", "Answered", "Held"]}>
         {bands.map((b) => (
           <tr key={b.band}>
             <td className="key">{LABELS[b.band] || b.band}</td>

@@ -1262,6 +1262,46 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Lab groups early and late answers by the scheduled interval, not elapsed time. */
+  for (const [timing, elapsedHours, interval, band] of [['early', 24, 8, '4–9 days'], ['late', 240, 3, '1–3 days']]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const last = now - elapsedHours * 3_600_000;
+    save.items['sfx:-tion'] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval, due: last + interval * 86_400_000, last, lapses: 0 };
+    await context.addInitScript((value) => {
+      localStorage.setItem('mx-pwa:mx:progress', value);
+      Math.random = () => 0; // choose the first suffix card and its first example
+    }, JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.clock.setFixedTime(new Date(now));
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    const recon = tab.locator('.stage-btn[data-mode="plain"]');
+    const size = Number(await recon.locator('.stage-size').textContent());
+    await recon.click();
+    if (await tab.locator('.mission .prompt').textContent() !== 'nation') throw new Error('expected the seeded suffix card first');
+    await tab.getByRole('textbox', { name: 'Your answer' }).fill('nación');
+    await tab.getByRole('button', { name: 'Check', exact: true }).click();
+    await tab.locator('.verdict-good').waitFor();
+    for (let i = 1; i < size; i++) {
+      await tab.getByRole('button', { name: 'Next', exact: true }).click();
+      await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+    }
+    await tab.getByRole('button', { name: 'See results', exact: true }).click();
+    await tab.getByRole('button', { name: 'Back to La Fragua', exact: true }).click();
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: band, exact: true }) });
+    await row.waitFor();
+    const cells = await row.getByRole('cell').allTextContents();
+    if (cells[1] !== '1' || !cells[2]?.startsWith('100%')) fail(`the ${timing} review did not remain in the ${band} band`);
+    else if (await tab.getByRole('columnheader', { name: 'Scheduled interval', exact: true }).count() !== 1 ||
+      !await tab.getByText(/reviews you took early or late/).count()) fail(`Lab mislabels the interval for the ${timing} review`);
+    else pass(`Lab labels the ${timing} review by its scheduled interval`);
+    await context.close();
+  }
+
   /* Mixed Arena accuracy is separate from topic accuracy and review bands. */
   for (const scenario of ['topic and Arena answers', 'legacy Arena answers only', 'zero Arena answers', 'no Arena score']) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
