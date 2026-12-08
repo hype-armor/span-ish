@@ -10,8 +10,8 @@ import { dueCount } from "../lib/srs.js";
 /* What today is asking for.
  *
  * Every number on this screen is a fact about the review schedule wearing a
- * game's clothes. The goal is scheduled items answered right — not minutes, not
- * lessons opened, not cards seen. A streak you can keep by replaying things you
+ * game's clothes. The goal is new or due cards answered right — not minutes,
+ * lessons opened, or cards seen. A streak you can keep by replaying things you
  * already know is a streak that measures attendance, and attendance is not the
  * thing worth protecting. */
 export function TodayScreen({ game, progress, summary, onRegion }) {
@@ -24,6 +24,9 @@ export function TodayScreen({ game, progress, summary, onRegion }) {
   const held = new Set(game.badges);
 
   const goalPct = Math.min(100, Math.round((day.due / DAILY_GOAL) * 100));
+  const dueNote = summary.due === 0
+    ? "No cards are due."
+    : `${summary.due} ${summary.due === 1 ? "card is" : "cards are"} due.`;
 
   const ranks = { unseen: 0, shaky: 0, learning: 0, solid: 0, mature: 0, burnished: 0 };
   for (const id of ALL_IDS) ranks[rankOf(progress.items[id])]++;
@@ -77,15 +80,13 @@ export function TodayScreen({ game, progress, summary, onRegion }) {
           <div className="goal" data-met={day.goalMet}>
             <div className="goal-head">
               <b>Daily goal</b>
-              <span>{Math.min(day.due, DAILY_GOAL)} / {DAILY_GOAL} scheduled items</span>
+              <span>{Math.min(day.due, DAILY_GOAL)} / {DAILY_GOAL} correct</span>
             </div>
             <div className="tile-bar big"><i style={{ width: goalPct + "%" }} /></div>
             <p className="goal-note">
               {day.goalMet
                 ? "Done. The streak is safe, and anything else today is free practice."
-                : summary.due > 0
-                  ? `${summary.due} item${summary.due === 1 ? " is" : "s are"} overdue right now. Only scheduled items count here — replaying things you already know does not move this bar.`
-                  : "Nothing is overdue. New material counts too, so any region with unmet items will do it."}
+                : `${dueNote} Correct answers on new or due cards count. Early reviews do not.`}
             </p>
           </div>
 
