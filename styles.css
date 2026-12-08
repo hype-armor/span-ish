@@ -355,7 +355,7 @@ body {
 .stage-btn[data-done="true"] .stage-n { background: var(--good-tint); color: var(--good); }
 .stage-btn[data-mode="boss"] .stage-n { background: var(--bad-tint); color: var(--bad); }
 .stage-btn[data-done="true"][data-mode="boss"] .stage-n { background: var(--good-tint); color: var(--good); }
-.stage-text { flex: 1; min-width: 0; }
+.stage-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .stage-text b { display: block; font-size: 14px; font-weight: 700; }
 .stage-text b em { font-style: normal; font-weight: 600; color: var(--faint); font-size: 12px; }
 .stage-text > em {

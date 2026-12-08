@@ -994,14 +994,18 @@ async function assertScrolls(page, where) {
         fail(`a best-score label overflows at ${width}px`);
       } else pass(`best-score units fit at ${width}px`);
     }
-    await tab.setViewportSize({ width: 390, height: 844 });
     await tab.addStyleTag({ content: ".stage-text b, .stage-text b em, .stage-text > em, .stage-best { font-size: 24px; }" });
-    if (await labels.evaluateAll((nodes) => nodes.some((label) => {
-      const row = label.closest(".stage-btn");
-      const scroller = label.closest(".scroll-box");
-      return row.scrollWidth > row.clientWidth + 1 || scroller.scrollWidth > scroller.clientWidth + 1;
-    }))) fail("enlarged stage text causes horizontal overflow");
-    else pass("enlarged stage text fits at 390px");
+    const scroller = tab.locator(".region-screen .scroll-box");
+    for (const width of [390, 320, 280]) {
+      await tab.setViewportSize({ width, height: 844 });
+      const { overflow, overlaps } = await scroller.evaluate((el) => ({
+        overflow: el.scrollWidth - el.clientWidth,
+        overlaps: [...el.querySelectorAll(".stage-text")].some((text) => text.scrollWidth > text.clientWidth + 1),
+      }));
+      if (overflow > 1) fail(`enlarged stage text overflows by ${overflow}px at ${width}px`);
+      else if (overlaps) fail(`enlarged stage text spills outside its column at ${width}px`);
+      else pass(`enlarged stage text fits at ${width}px`);
+    }
     await scoreContext.close();
   }
 
