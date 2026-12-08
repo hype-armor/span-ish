@@ -1087,6 +1087,33 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Retired cards must not crowd current cards out of the diagnostics list. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.reviews.new = { right: 1, wrong: 3 };
+    const retired = Array.from({ length: 12 }, (_, i) => `retired:diagnostics:${i}`);
+    for (const id of [...retired, "rul:sfx:-tion"]) {
+      save.items[id] = { right: 1, wrong: 8, streak: 0, ease: 2.4, interval: 1, due: 1, last: 1, lapses: id.startsWith("retired:") ? 8 : 3 };
+    }
+    await context.addInitScript((value) => localStorage.setItem("mx-pwa:mx:progress", value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + "/index.html");
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.getByText("Cards you keep missing", { exact: true }).waitFor();
+    const entries = await tab.locator(".requeue-l span").allTextContents();
+    if (entries.length !== 1 || entries[0] !== "-tion · 3") fail("retired cards crowd current cards out of Lab diagnostics");
+    else pass("Lab diagnostics list current cards instead of retired cards");
+    const sound = tab.getByRole("button", { name: "Game sounds", exact: true, pressed: false });
+    await sound.click();
+    await tab.waitForFunction(() => JSON.parse(localStorage.getItem("mx-pwa:mx:progress")).game.settings.sound === true);
+    const stored = await tab.evaluate(() => JSON.parse(localStorage.getItem("mx-pwa:mx:progress")).items);
+    if (retired.some((id) => stored[id]?.lapses !== 8)) fail("Lab diagnostics discard retired review history");
+    else pass("Lab diagnostics preserve retired review history");
+    await context.close();
+  }
+
   /* Replacing a backup is destructive and needs an explicit second action. */
   {
     const context = await browser.newContext();

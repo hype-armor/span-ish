@@ -49,7 +49,7 @@ export function Diagnostics({ progress }) {
     .sort((a, b) => a.rate - b.rate);
 
   const leeches = Object.entries(progress.items || {})
-    .filter(([, item]) => (item.lapses || 0) >= LEECH_THRESHOLD)
+    .filter(([id, item]) => labelFor.has(id) && (item.lapses || 0) >= LEECH_THRESHOLD)
     .sort((a, b) => (b[1].lapses || 0) - (a[1].lapses || 0))
     .slice(0, 12)
     .map(([id, item]) => ({ id, lapses: item.lapses, label: labelFor.get(id) || id }));
