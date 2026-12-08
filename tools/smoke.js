@@ -265,6 +265,23 @@ async function assertScrolls(page, where) {
   if (openCount !== 1) fail(`a fresh save opens ${openCount} regions; it should open exactly one`);
   else pass("a fresh save opens exactly one region");
 
+  /* Lab toggle state must be available to keyboard and assistive technology. */
+  await page.click('.dock-btn[aria-label^="Lab"]');
+  await page.waitForSelector('.lab-screen .switch');
+  for (const label of ['Motion', 'Sound', 'Haptics', 'Dark']) {
+    const toggle = page.locator('.lab-screen .switch').filter({ hasText: label });
+    const before = await toggle.getAttribute('aria-pressed');
+    if (!['true', 'false'].includes(before)) { fail(`${label} does not expose its toggle state`); continue; }
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    const after = await toggle.getAttribute('aria-pressed');
+    if (after === before || after !== await toggle.getAttribute('data-on')) fail(`${label} does not update its exposed state`);
+    else pass(`${label} exposes its state and toggles by keyboard`);
+    await page.keyboard.press('Enter');
+    if (await toggle.getAttribute('aria-pressed') !== before) fail(`${label} did not restore its state with Enter`);
+  }
+  await page.click('.dock-btn[aria-label^="Ruta"]');
+
   /* the rule the layout is built on, on every screen and every size */
   for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -1064,6 +1081,27 @@ async function assertScrolls(page, where) {
       return r.bottom <= innerHeight && r.top >= 0;
     });
     if (!footerVisible) fail(`Next button is not visible at ${viewport.width}×${viewport.height}`);
+    await context.close();
+  }
+
+  /* The motion control reports the saved preference, while the system's
+     reduced-motion setting still wins. */
+  {
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html', { waitUntil: 'load' });
+    await tab.waitForSelector('.map-screen');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    const motion = tab.getByRole('button', { name: 'Motion' });
+    const description = await motion.getAttribute('aria-describedby');
+    const help = description ? await tab.locator(`#${description}`).textContent() : '';
+    if (await tab.getByRole('button', { name: 'Motion', pressed: true }).count() !== 1 || await tab.locator('.app').getAttribute('data-motion') !== 'reduced' || !/reduced.motion.*priority/i.test(help || '')) fail('the system reduced-motion override is not represented');
+    else pass('the system reduced-motion override takes priority over the saved setting');
+    await motion.click();
+    await motion.click();
+    if (await tab.locator('.app').getAttribute('data-motion') !== 'reduced') fail('the Motion toggle defeated the system override');
     await context.close();
   }
 
