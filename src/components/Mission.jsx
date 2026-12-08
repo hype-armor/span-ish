@@ -155,7 +155,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
         if (mode === "boss") {
           const damage = BOSS_HP_PER_CARD + Math.round(BOSS_HP_PER_CARD * (comboMultiplier(nextCombo - 1) - 1) * 0.5);
           setHp((h) => Math.max(0, h - damage));
-          setFlash({ text: "−" + damage, kind: "hit" });
+          setFlash({ index, text: "−" + damage, kind: "hit" });
           sfx.hit();
         }
       } else {
@@ -164,13 +164,13 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
           const nextHp = Math.min(maxHp, hp + BOSS_HEAL);
           const restored = nextHp - hp;
           setHp(nextHp);
-          setFlash(restored > 0 ? { text: "+" + restored, kind: "heal" } : null);
+          setFlash(restored > 0 ? { index, text: "+" + restored, kind: "heal" } : null);
         }
         if (HEARTS[mode]) setHearts((n) => Math.max(0, n - 1));
       }
       return true;
     },
-    [card, combo, history, mode, hp, maxHp],
+    [card, combo, history, mode, hp, maxHp, index],
   );
 
   const checkTyped = () => {
@@ -221,6 +221,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
     setCombo(0);
     setHp(stage.size * BOSS_HP_PER_CARD);
     setHearts(HEARTS[mode] || 0);
+    setFlash(null);
     setOutcome(null);
   };
 
@@ -356,7 +357,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
                 not shove the hearts along — and so it cannot land on top of
                 the card counter, which is where it used to go. */}
             <span className="flash-slot" aria-hidden="true">
-              {flash && <span className={"flash flash-" + flash.kind}>{flash.text}</span>}
+              {flash && <span key={flash.index} className={"flash flash-" + flash.kind}>{flash.text}</span>}
             </span>
             <div className="hearts" aria-label={`${hearts} lives left`}>
               {Array.from({ length: HEARTS.boss }, (_, i) => (

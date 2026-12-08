@@ -848,8 +848,15 @@ async function assertScrolls(page, where) {
 
   /* The boss: a health bar that answers move, and lives that a miss spends. */
   {
-    await open.click('.dock-btn[aria-label^="Ruta"]');
-    await open.waitForTimeout(120);
+    const context = await browser.newContext({ reducedMotion: 'no-preference' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const open = await context.newPage();
+    const start = Date.UTC(2025, 0, 1);
+    // Pause before loading the app. Slow CI cannot let the flash timer expire.
+    await open.clock.install({ time: start });
+    await open.clock.pauseAt(start + 60_000);
+    await open.goto(base + '/index.html');
     await open.click('.map-cell:has(.node-label:text-is("El o La")) .node');
     await open.waitForSelector(".region-screen", { timeout: 5000 });
     const bossStage = open.locator('.stage-btn[data-mode="boss"]');
@@ -883,20 +890,38 @@ async function assertScrolls(page, where) {
     if (await hp() !== maxHp - 10) fail("right answer did not take 10 HP from the boss");
     else pass("right answers wound the boss");
 
+    const flash = open.locator('.flash-heal');
+    let firstAnimation;
     for (const [restored, expectedHp, expectedLives] of [[7, maxHp - 3, 1], [3, maxHp, 0]]) {
       await open.locator('.mission-foot button').click();
       await answerGender(false);
       if ((await open.locator('.flash-heal').allTextContents()).join('') !== `+${restored}` || await hp() !== expectedHp || await hearts() !== expectedLives) {
         fail(`boss healing feedback or state is incorrect for +${restored} HP`);
       } else pass(`a miss spends a life and reports +${restored} HP restored`);
+      if (restored === 7) {
+        firstAnimation = await open.evaluateHandle(() => document.querySelector('.flash-heal')?.getAnimations()[0]);
+        await open.clock.runFor(300);
+      } else {
+        const fresh = await open.evaluate((previous) => {
+          const current = document.querySelector('.flash-heal')?.getAnimations()[0];
+          return !!previous && !!current && current !== previous;
+        }, firstAnimation);
+        if (!fresh) fail('a rapid boss heal reused the preceding flash animation');
+        else pass('a rapid boss heal starts a fresh flash animation');
+        await firstAnimation.dispose();
+      }
     }
 
-    /* Back out of whatever state the fight ended in — the dock is hidden
-       inside a mission, so the next check cannot navigate until we leave. */
-    const back = await open.$('.mission-foot button:has-text("Back to")');
-    if (back) await back.click();
-    else await open.click('.icon-btn[aria-label="Leave this mission"]');
-    await open.waitForSelector(".region-screen", { timeout: 5000 });
+    await open.clock.runFor(500);
+    if (await flash.count() !== 1) fail('the first boss flash timer cleared the newer flash');
+    else pass('the newer boss flash outlasts the previous timer');
+    await open.locator('.mission-foot button').click();
+    await open.getByRole('button', { name: 'Run it again', exact: true }).click();
+    await open.waitForSelector('.mission.mode-boss .opt');
+    if (await open.locator('.flash-slot .flash').count() || await hp() !== maxHp || await hearts() !== startHearts) {
+      fail('a quick boss retry retains prior feedback or does not reset the fight');
+    } else pass('a quick boss retry clears the previous fight’s flash');
+    await context.close();
   }
 
   /* An unanswered option must never look chosen. Hover survives a card change
