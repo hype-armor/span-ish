@@ -27,6 +27,7 @@ export function TodayScreen({ game, progress, summary, onRegion }) {
 
   const ranks = { unseen: 0, shaky: 0, learning: 0, solid: 0, mature: 0, burnished: 0 };
   for (const id of ALL_IDS) ranks[rankOf(progress.items[id])]++;
+  const matureCount = ranks.mature + ranks.burnished;
 
   /* Where the button at the bottom actually goes. The Arena is the right
      answer once it is open, since it interleaves; before that, send them to
@@ -55,7 +56,7 @@ export function TodayScreen({ game, progress, summary, onRegion }) {
               <div className="tile-n">{level.level}</div>
               <div className="tile-l">level · {titleFor(level.level)}</div>
               <div className="tile-bar"><i style={{ width: level.fraction * 100 + "%" }} /></div>
-              <div className="tile-x">{points} mastery from {ranks.mature + ranks.burnished} mature items</div>
+              <div className="tile-x">{points} mastery point{points === 1 ? "" : "s"} · {matureCount} mature item{matureCount === 1 ? "" : "s"}</div>
             </div>
             <div className="tile" data-warn={streak.atRisk}>
               <div className="tile-n">{streak.count}<span className="tile-u">🔥</span></div>
