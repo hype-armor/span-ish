@@ -389,6 +389,7 @@ body {
 .mission-body { flex: 1; min-height: 0; overflow: hidden; padding: 10px clamp(12px, 3.5vw, 22px) 0; }
 .mission-body.report { display: flex; flex-direction: column; }
 .mission-body:focus { outline: none; }
+.mission[data-answered="true"] .mission-body:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .mission-foot {
   flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
   padding: 8px clamp(12px, 3.5vw, 22px) 10px;
@@ -494,6 +495,14 @@ body {
 .opt[data-s="right"] kbd, .opt[data-s="wrong"] kbd { background: transparent; color: inherit; }
 .opt:disabled { cursor: default; opacity: 1; }
 .opt.faded:disabled { opacity: .45; }
+/* After an answer, preserve every choice and the full explanation. On a
+   short viewport the card can grow and scroll, while the Next button stays
+   outside the scroll area. Unanswered cards keep their original layout. */
+.mission[data-answered="true"] .mission-body { overflow-y: auto; overscroll-behavior: contain; }
+.mission[data-answered="true"] .qwrap { height: auto; min-height: 100%; }
+.mission[data-answered="true"] .qwrap .opts,
+.mission[data-answered="true"] .qwrap .ambush,
+.mission[data-answered="true"] .qwrap .feedback { flex-shrink: 0; }
 @keyframes pop { 0% { transform: scale(1); } 45% { transform: scale(1.025); } 100% { transform: scale(1); } }
 @keyframes shake {
   0%,100% { transform: translateX(0); } 20% { transform: translateX(-6px); }

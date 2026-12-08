@@ -254,6 +254,8 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
       if (e.target && e.target.isContentEditable) return;
 
       if (answered && (e.key === "Enter" || e.key === " ")) {
+        /* Space scrolls the focused feedback region when it overflows. */
+        if (e.key === " " && e.target === bodyRef.current && bodyRef.current.scrollHeight > bodyRef.current.clientHeight) return;
         if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
         e.preventDefault();
         advance();
@@ -369,7 +371,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
         </div>
       </header>
 
-      <div className="mission-body" key={index} ref={bodyRef} tabIndex={-1}>
+      <div className="mission-body" key={index} ref={bodyRef} tabIndex={answered ? 0 : -1} role={answered ? "region" : undefined} aria-label={answered ? "Question and feedback" : undefined}>
           <div className="qwrap">
             <div className="tags">{statusPill(card, history)}</div>
 
