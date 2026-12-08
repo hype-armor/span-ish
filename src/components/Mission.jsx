@@ -161,14 +161,16 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
       } else {
         sfx.wrong();
         if (mode === "boss") {
-          setHp((h) => Math.min(maxHp, h + BOSS_HEAL));
-          setFlash({ text: "+" + BOSS_HEAL, kind: "heal" });
+          const nextHp = Math.min(maxHp, hp + BOSS_HEAL);
+          const restored = nextHp - hp;
+          setHp(nextHp);
+          setFlash(restored > 0 ? { text: "+" + restored, kind: "heal" } : null);
         }
         if (HEARTS[mode]) setHearts((n) => Math.max(0, n - 1));
       }
       return true;
     },
-    [card, combo, history, mode, maxHp],
+    [card, combo, history, mode, hp, maxHp],
   );
 
   const checkTyped = () => {

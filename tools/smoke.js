@@ -852,7 +852,9 @@ async function assertScrolls(page, where) {
     await open.waitForTimeout(120);
     await open.click('.map-cell:has(.node-label:text-is("El o La")) .node');
     await open.waitForSelector(".region-screen", { timeout: 5000 });
-    await open.click('.stage-btn[data-mode="boss"]');
+    const bossStage = open.locator('.stage-btn[data-mode="boss"]');
+    const maxHp = Number(await bossStage.locator('.stage-size').textContent()) * 10;
+    await bossStage.click();
     await open.waitForSelector(".mission.mode-boss", { timeout: 5000 });
     const width = () => open.$eval(".bosshp > i", (e) => parseFloat(e.style.width));
     const hearts = () => open.$$eval(".heart[data-on='true']", (els) => els.length);
@@ -862,38 +864,32 @@ async function assertScrolls(page, where) {
     if (startHp !== 100) fail(`the boss opened on ${startHp}% health`);
     if (startHearts !== 3) fail(`the boss fight opened with ${startHearts} lives`);
 
-    /* Gender cards always list el then la, so tapping the first option is a
-       coin flip — a fight can end on three misses before a right answer ever
-       lands. Play more than one if it has to. */
-    let wounded = false, spent = false;
-    for (let fight = 0; fight < 5 && !(wounded && spent); fight++) {
-      if (fight > 0) {
-        await open.click('.mission-foot button:has-text("Run it again")');
-        await open.waitForSelector(".mission.mode-boss .opt", { timeout: 5000 });
-      }
-      const full = await width();
-      for (let i = 0; i < 14; i++) {
-        const opts = await open.$$(".opt:not([disabled])");
-        if (!opts.length) break;
-        await opts[i % 2].click();
-        await open.waitForTimeout(220);
-        /* The verdict, not the option marks: the correct option is marked
-           whether or not it was the one clicked. */
-        const missedIt = !!(await open.$(".verdict-bad"));
-        if (!missedIt && (await width()) < full) wounded = true;
-        if (missedIt && (await hearts()) < startHearts) spent = true;
-        const next = await open.$(".mission-foot button");
-        if (!next) break;
-        await next.click();
-        await open.waitForTimeout(220);
-        if (await open.$(".result")) break;
-      }
-    }
+    const answerGender = async (right) => {
+      const noun = await open.locator('.mission .prompt').textContent();
+      const article = await open.evaluate((prompt) => window.MX.genderNouns.find(([word]) => word === prompt)?.[1], noun);
+      if (!article) throw new Error(`gender card is missing an article: ${noun}`);
+      const answer = right ? article : article === 'el' ? 'la' : 'el';
+      await open.locator('.mission .opt').nth(answer === 'el' ? 0 : 1).click();
+      await open.waitForSelector(right ? '.verdict-good' : '.verdict-bad');
+    };
+    await answerGender(false);
+    if (await width() !== 100 || await hearts() !== startHearts - 1 || await open.locator('.flash-heal').count()) {
+      fail('a miss at full boss health showed healing, changed health, or did not spend one life');
+    } else pass('a miss at full boss health spends a life without showing healing');
+    await open.locator('.mission-foot button').click();
 
-    if (!wounded) fail("right answers did not take the boss's health down");
+    await answerGender(true);
+    const hp = async () => Math.round(await width() * maxHp / 100);
+    if (await hp() !== maxHp - 10) fail("right answer did not take 10 HP from the boss");
     else pass("right answers wound the boss");
-    if (!spent) fail("a miss did not cost a life");
-    else pass("  and a miss costs a life");
+
+    for (const [restored, expectedHp, expectedLives] of [[7, maxHp - 3, 1], [3, maxHp, 0]]) {
+      await open.locator('.mission-foot button').click();
+      await answerGender(false);
+      if ((await open.locator('.flash-heal').allTextContents()).join('') !== `+${restored}` || await hp() !== expectedHp || await hearts() !== expectedLives) {
+        fail(`boss healing feedback or state is incorrect for +${restored} HP`);
+      } else pass(`a miss spends a life and reports +${restored} HP restored`);
+    }
 
     /* Back out of whatever state the fight ended in — the dock is hidden
        inside a mission, so the next check cannot navigate until we leave. */
