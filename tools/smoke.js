@@ -401,6 +401,23 @@ async function assertScrolls(page, where) {
   if (openNow < 2) fail("clearing the first mission did not open the second");
   else pass("clearing a mission opens the next one");
 
+  /* Learning cards contribute mastery points before they become mature. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.items['rul:sfx:-tion'] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 3, due: 1, last: 1, lapses: 0 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    const measures = tab.locator('.today-screen .tile .tile-x').first();
+    if (await measures.textContent() !== '2 mastery points · 0 mature items') fail('Today does not show mastery points and mature items separately');
+    else if (await measures.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) fail('the mastery measures overflow at 280px');
+    else pass('Today shows mastery points separately from mature items at 280px');
+    await context.close();
+  }
+
   /* Today's shortcut has to send you where it says it will. Before the Arena
      opens it points at an ordinary region, and promising the Arena and
      delivering somewhere else would be a small lie told daily. */
