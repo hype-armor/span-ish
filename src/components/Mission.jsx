@@ -101,6 +101,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
   const inputRef = useRef(null);
   const bodyRef = useRef(null);
   const finished = useRef(false);
+  const settled = useRef(false);
 
   const card = round[index];
   const answered = verdict !== "open";
@@ -139,7 +140,8 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
 
   const settle = useCallback(
     (right, given) => {
-      if (finished.current) return;
+      if (finished.current || settled.current) return false;
+      settled.current = true;
       const wasDue = !history || isDue(history, Date.now());
       const nextCombo = right ? combo + 1 : 0;
 
@@ -163,6 +165,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
         }
         if (HEARTS[mode]) setHearts((n) => Math.max(0, n - 1));
       }
+      return true;
     },
     [card, combo, history, mode, maxHp],
   );
@@ -174,8 +177,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
   const giveUp = () => { if (!answered) settle(false, null); };
   const choose = (option) => {
     if (answered) return;
-    setChosen(option);
-    settle(option === card.a, option);
+    if (settle(option === card.a, option)) setChosen(option);
   };
 
   /* The damage number, which is on screen for as long as it takes to read.
@@ -197,6 +199,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
     if (dead) return end(results, false);
     if (last) return end(results, mode === "boss" ? false : true);
 
+    settled.current = false;
     setIndex(index + 1);
     setVerdict("open");
     setTyped("");
@@ -205,6 +208,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
 
   const restart = () => {
     finished.current = false;
+    settled.current = false;
     setRound(freshRound());
     setIndex(0);
     setVerdict("open");
@@ -348,7 +352,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
           <div className="runbar">
             <div className="bar"><i style={{ width: (100 * index) / round.length + "%" }} /></div>
             {timed && !answered && (
-              <Clock key={index} limit={LIMIT[mode]} onExpire={() => settle(false, null)} />
+              <Clock key={index} limit={LIMIT[mode]} paused={!!glossOpen} onExpire={() => settle(false, null)} />
             )}
           </div>
         )}
@@ -531,24 +535,31 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
  * Keyed on the card, so it restarts by being replaced rather than by an effect
  * noticing something changed. The callback goes through a ref so that a parent
  * re-render cannot reset the clock mid-card. */
-function Clock({ limit, onExpire }) {
+function Clock({ limit, paused, onExpire }) {
   const [left, setLeft] = useState(1);
   const expire = useRef(onExpire);
+  const elapsed = useRef(0);
+  const warned = useRef(false);
   expire.current = onExpire;
 
   useEffect(() => {
-    const start = Date.now();
-    let warned = false;
+    if (paused) return;
+    const start = performance.now();
+    const remainingMs = Math.max(0, limit - elapsed.current);
+    /* Check the deadline on resume. A short resume must not buy another full
+       interval before the clock can expire. */
+    const timeout = setTimeout(() => expire.current(), remainingMs);
     const id = setInterval(() => {
-      const remaining = Math.max(0, 1 - (Date.now() - start) / limit);
+      const remaining = Math.max(0, 1 - (elapsed.current + performance.now() - start) / limit);
       setLeft(remaining);
-      if (remaining < 0.28 && !warned) { warned = true; sfx.tick(); }
-      /* Running out is a failed retrieval attempt, which still gets its answer
-         and its reason — it is not skipped past. */
-      if (remaining <= 0) { clearInterval(id); expire.current(); }
+      if (remaining < 0.28 && !warned.current) { warned.current = true; sfx.tick(); }
     }, 90);
-    return () => clearInterval(id);
-  }, [limit]);
+    return () => {
+      clearTimeout(timeout);
+      clearInterval(id);
+      elapsed.current += performance.now() - start;
+    };
+  }, [limit, paused]);
 
   return <div className="clock" data-low={left < 0.28}><i style={{ width: left * 100 + "%" }} /></div>;
 }
