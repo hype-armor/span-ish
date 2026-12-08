@@ -443,6 +443,50 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* New cards count toward the daily goal even when another card is due. */
+  for (const hasDue of [false, true]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    if (hasDue) save.items['rul:sfx:-tion'] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 3, due: 1, last: 1, lapses: 0 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const today = tab.getByRole('button', { name: 'Hoy — Today', exact: true });
+    await today.click();
+    const goalNote = tab.locator('.today-screen .goal-note');
+    const expected = (hasDue ? '1 card is due.' : 'No cards are due.') + ' Correct answers on new or due cards count. Early reviews do not.';
+    if (await goalNote.textContent() !== expected) fail(`Today misstates the daily goal with ${hasDue ? 'one due card' : 'no due cards'}`);
+    else pass(`Today explains new, due and early answers with ${hasDue ? 'one due card' : 'no due cards'}`);
+
+    if (hasDue) {
+      const goal = tab.locator('.today-screen .goal-head span');
+      if (!/^0 \/ 15\b/.test(await goal.textContent())) fail('the daily goal did not start at zero');
+      await tab.click('.dock-btn[aria-label^="Ruta"]');
+      await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+      const recon = tab.locator('.stage-btn[data-mode="plain"]');
+      const size = Number(await recon.locator('.stage-size').textContent());
+      await recon.click();
+      await tab.locator('.mission .tags').getByText('New', { exact: true }).waitFor();
+      const prompt = await tab.locator('.mission .prompt').textContent();
+      const answer = await tab.evaluate((question) => window.MX.suffixes.flatMap((r) => r.ex).find(([word]) => word === question)?.[1], prompt);
+      if (!answer) throw new Error(`suffix drill is missing its answer: ${prompt}`);
+      await tab.getByRole('textbox', { name: 'Your answer' }).fill(answer);
+      await tab.getByRole('button', { name: 'Check', exact: true }).click();
+      await tab.locator('.verdict-good').waitFor();
+      for (let i = 1; i < size; i++) {
+        await tab.getByRole('button', { name: 'Next', exact: true }).click();
+        await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      }
+      await tab.getByRole('button', { name: 'See results', exact: true }).click();
+      await tab.getByRole('button', { name: 'Back to La Fragua', exact: true }).click();
+      await today.click();
+      if (!/^1 \/ 15\b/.test(await goal.textContent())) fail('one correct new card did not advance the daily goal by one');
+      else pass('one correct new card advances the daily goal with another card still due');
+    }
+    await context.close();
+  }
+
   /* Today's shortcut has to send you where it says it will. Before the Arena
      opens it points at an ordinary region, and promising the Arena and
      delivering somewhere else would be a small lie told daily. */
