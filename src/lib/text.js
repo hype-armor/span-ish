@@ -1,9 +1,10 @@
 /* Comparing what the learner typed against what the card wanted. */
 
-/* Accents are forgiving everywhere except dictation, where spelling is the
-   whole exercise — so ñ survives `loose` but not `strict`. */
+/* Compose equivalent Unicode spellings before folding accents. Dictation
+   preserves the distinction between ñ and n; other typed answers do not. */
 const fold = (s) =>
   s
+    .normalize("NFC")
     .toLowerCase()
     .trim()
     .replace(/á/g, "a")
