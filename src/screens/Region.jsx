@@ -4,6 +4,12 @@ import { stagesFor, stageOpen, regionMastery, MODES } from "../lib/game.js";
 import { idsForMod } from "../lib/decks.js";
 import { dueCount } from "../lib/srs.js";
 
+function bestScoreLabel(mode, score) {
+  if (mode === "boss") return `${score} HP removed`;
+  if (mode === "sudden") return `${score} correct`;
+  return `${score}% correct`;
+}
+
 /* One region: what it is, how much of it is standing up, and the four missions
  * that make it stand up.
  *
@@ -83,10 +89,10 @@ export function RegionScreen({ region, game, progress, onStage, onCodex, onBack 
                         ? stage.note
                         : `Clear ${stages[i - 1].name} to open this.`}
                     </em>
+                    {best > 0 && <span className="stage-best">Best: {bestScoreLabel(stage.mode, best)}</span>}
                   </span>
                   <span className="stage-meta">
                     <span className="stage-size">{stage.size}</span>
-                    {best > 0 && <span className="stage-best">best {best}</span>}
                   </span>
                 </button>
               );
