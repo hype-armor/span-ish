@@ -27,7 +27,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Scripts parse
         run: for f in app.js vendor/react.js content/*.js tools/*.js; do node --check "$f"; done
