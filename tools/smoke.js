@@ -1030,6 +1030,52 @@ async function assertScrolls(page, where) {
     await scoreContext.close();
   }
 
+  /* Enter commits IME text before it can submit the answer. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const input = tab.getByRole('textbox', { name: 'Your answer' });
+    await input.focus();
+    const prompt = await tab.locator('.mission .prompt').textContent();
+    const answer = await tab.evaluate((question) => window.MX.suffixes.flatMap((r) => r.ex).find(([word]) => word === question)?.[1], prompt);
+    if (!answer) throw new Error(`suffix drill is missing its answer: ${prompt}`);
+    await tab.evaluate(() => {
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') window.composingEnter = { composing: event.isComposing, prevented: event.defaultPrevented, code: event.keyCode };
+      });
+    });
+    const cdp = await context.newCDPSession(tab);
+    const partial = answer.slice(0, 1);
+    await cdp.send('Input.imeSetComposition', { text: partial, selectionStart: 1, selectionEnd: 1 });
+    if (await input.inputValue() !== partial) fail('the IME test did not put partial text in the field');
+    await tab.keyboard.press('Enter');
+    const event = await tab.evaluate(() => window.composingEnter);
+    if (event?.composing !== true || event.prevented || !(await input.isEnabled()) || await tab.locator('.verdict').count()) {
+      fail('Enter during composition was not left to the input method');
+    } else {
+      pass('Enter during composition does not grade or cancel the input event');
+      await cdp.send('Input.insertText', { text: answer });
+      if (await input.inputValue() !== answer) fail('the composed answer did not commit');
+      await cdp.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
+      await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 229 });
+      const fallback = await tab.evaluate(() => window.composingEnter);
+      if (fallback?.composing !== false || fallback.code !== 229 || fallback.prevented || !(await input.isEnabled()) || await tab.locator('.verdict').count()) {
+        fail('an IME commit key with code 229 was not left to the input method');
+      } else {
+        pass('Enter with IME key code 229 does not submit the answer');
+        await tab.keyboard.press('Enter');
+        await tab.locator('.verdict-good').waitFor();
+        pass('Enter after composition submits the committed answer');
+      }
+    }
+    await context.close();
+  }
+
   /* The accent bar must be reachable and usable without a pointer. */
   {
     const context = await browser.newContext();
