@@ -477,6 +477,18 @@ async function assertScrolls(page, where) {
     await open.click(".codex-link");
     await open.waitForSelector(".codex", { timeout: 5000 });
     const heading = await open.$eval(".screen-title h2", (e) => e.textContent.trim()).catch(() => "");
+    if (region === "La Fragua") {
+      const input = open.getByRole("textbox", { name: "English word to convert" });
+      await input.fill("slowly");
+      const guess = await open.locator(".machine .out").textContent();
+      const label = await open.locator(".machine-label").textContent();
+      const warning = open.getByText("A matching ending does not guarantee a valid translation.", { exact: true });
+      if (guess !== "slowamente" || !/guess/i.test(label) || !await warning.isVisible()) {
+        fail("the converter did not label slowamente as an unverified guess");
+      } else pass("the converter labels a rule-based result as a guess");
+      await input.fill("information");
+      if (await open.locator(".machine .out").textContent() !== "información") fail("the converter changed its información result");
+    }
     const body = await open.$eval(".codex-body", (e) => e.textContent.trim().length).catch(() => 0);
     if (!heading) fail(`${region}: the codex rendered no heading`);
     if (body < 60) fail(`${region}: the codex rendered almost nothing (${body} characters)`);

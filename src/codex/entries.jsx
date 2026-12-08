@@ -39,7 +39,7 @@ function Converter() {
 
   return (
     <div className="machine">
-      <p className="machine-label">Live conversion</p>
+      <p className="machine-label">Suffix rule guess</p>
       <input
         value={word}
         onChange={(e) => setWord(e.target.value)}
@@ -63,8 +63,8 @@ function Converter() {
       </div>
       {result && result.ok && (
         <p className="machine-note">
-          <b>{result.rule.en} → {result.rule.es}</b> · {result.rule.note} Written accents follow the
-          stress rule, so the machine leaves them off — that is El Oído's business.
+          <strong>A matching ending does not guarantee a valid translation.</strong>{" "}
+          <b>{result.rule.en} → {result.rule.es}</b> · {result.rule.note} The result can also be missing a written accent.
         </p>
       )}
       <div className="chips">
@@ -258,8 +258,7 @@ export const CODEX = {
         <>
           <Lede>
             Both languages pulled the same words out of Latin, so thousands of them are cognates.
-            Fifteen ending swaps turn English words you already own into Spanish you never studied.
-            Type anything that ends in one of them.
+            These fifteen ending swaps can help you guess a Spanish cognate. Try an example or type an English word.
           </Lede>
           <Converter />
         </>
