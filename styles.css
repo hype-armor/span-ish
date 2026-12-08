@@ -547,6 +547,7 @@ body {
 }
 .accentbar button:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-tint); }
 .accentbar button:active { transform: scale(.92); }
+.accentbar button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .feedback { margin-top: clamp(8px, 1.6vh, 14px); display: flex; flex-direction: column; }
 .verdict { flex: none; display: flex; align-items: center; gap: 9px; margin-bottom: clamp(6px, 1.2vh, 10px); flex-wrap: wrap; }

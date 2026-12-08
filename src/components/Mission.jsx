@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from "../react.js";
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from "../react.js";
 import { poolFor } from "../lib/decks.js";
 import { convert } from "../lib/suffix.js";
 import { matches } from "../lib/text.js";
@@ -99,6 +99,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
   const [outcome, setOutcome] = useState(null);
 
   const inputRef = useRef(null);
+  const pendingCaret = useRef(null);
   const bodyRef = useRef(null);
   const finished = useRef(false);
   const settled = useRef(false);
@@ -254,6 +255,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
       if (e.target && e.target.isContentEditable) return;
 
       if (answered && (e.key === "Enter" || e.key === " ")) {
+        if (e.repeat) return;
         /* Space scrolls the focused feedback region when it overflows. */
         if (e.key === " " && e.target === bodyRef.current && bodyRef.current.scrollHeight > bodyRef.current.clientHeight) return;
         if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
@@ -287,17 +289,27 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
     choose(card.opts[dx < 0 ? 0 : 1]);
   };
 
+  /* Restore the caret as soon as React commits the inserted character. */
+  useLayoutEffect(() => {
+    if (pendingCaret.current === null || !inputRef.current) return;
+    const position = pendingCaret.current;
+    pendingCaret.current = null;
+    inputRef.current.setSelectionRange(position, position);
+  }, [typed]);
+
   /* Accent buttons insert at the caret rather than appending. */
   const insert = (ch) => {
     const el = inputRef.current;
     if (!el) { setTyped(typed + ch); return; }
     const from = el.selectionStart ?? typed.length;
     const to = el.selectionEnd ?? typed.length;
-    setTyped(typed.slice(0, from) + ch + typed.slice(to));
-    requestAnimationFrame(() => {
-      el.focus();
-      el.setSelectionRange(from + 1, from + 1);
-    });
+    const next = typed.slice(0, from) + ch + typed.slice(to);
+    el.focus();
+    if (next === typed) el.setSelectionRange(from + 1, from + 1);
+    else {
+      pendingCaret.current = from + 1;
+      setTyped(next);
+    }
   };
 
   if (outcome) {
@@ -456,6 +468,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
                     e.preventDefault();
+                    if (e.repeat) return;
                     if (answered) advance(); else checkTyped();
                   }}
                   disabled={answered}
@@ -513,7 +526,7 @@ export function Mission({ region, stage, progress, speak, onFinish, onExit, moti
           <>
             <div className="accentbar">
               {ACCENTS.map((ch) => (
-                <button key={ch} onClick={() => insert(ch)} tabIndex={-1} aria-label={"Insert " + ch}>{ch}</button>
+                <button key={ch} onClick={() => insert(ch)} aria-label={"Insert " + ch}>{ch}</button>
               ))}
             </div>
             <button className="btn quiet" onClick={giveUp}>I don't know</button>
