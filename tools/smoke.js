@@ -1295,7 +1295,16 @@ async function assertScrolls(page, where) {
     await context.addInitScript((save) => {
       localStorage.setItem('mx-pwa:mx:progress', save);
       window.lessonSpeech = [];
-      window.speechSynthesis.speak = (utterance) => window.lessonSpeech.push(utterance.text);
+      window.activeLessonSpeech = null;
+      window.lessonCancels = 0;
+      window.speechSynthesis.speak = (utterance) => {
+        window.activeLessonSpeech = utterance.text;
+        window.lessonSpeech.push(utterance.text);
+      };
+      window.speechSynthesis.cancel = () => {
+        window.activeLessonSpeech = null;
+        window.lessonCancels++;
+      };
     }, UNLOCKED);
     const tab = await context.newPage();
     await tab.goto(base + '/index.html', { waitUntil: 'load' });
@@ -1313,6 +1322,50 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'Next', exact: true }).click();
     await tab.waitForFunction((count) => window.lessonSpeech.length > count, before);
     pass('dictation still requests lesson audio with game sounds off');
+    const play = tab.getByRole('button', { name: 'Play the word again', exact: true });
+    const speech = () => tab.evaluate(() => ({ active: window.activeLessonSpeech, requests: window.lessonSpeech.length, cancels: window.lessonCancels }));
+    const beforeReplay = await speech();
+    await play.click();
+    const replay = await speech();
+    if (!replay.active || replay.requests !== beforeReplay.requests + 1 || replay.cancels !== beforeReplay.cancels + 1) {
+      fail('Play did not restart dictation audio on the current card');
+    } else pass('Play still restarts dictation audio inside the mission');
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    await tab.waitForSelector('.region-screen');
+    const left = await speech();
+    if (left.active || left.cancels !== replay.cancels + 1) fail('leaving the mission did not cancel its active lesson speech exactly once');
+    else pass('leaving the mission cancels active lesson speech');
+
+    const ear = tab.locator('.stage-btn[data-mode="ear"]');
+    const size = Number(await ear.locator('.stage-size').textContent());
+    await ear.click();
+    for (let i = 0; i < size; i++) {
+      await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      if (i + 1 < size) await tab.getByRole('button', { name: 'Next', exact: true }).click();
+    }
+    await play.click();
+    const beforeResults = await speech();
+    await tab.getByRole('button', { name: 'See results', exact: true }).click();
+    const back = tab.getByRole('button', { name: 'Back to El Oído', exact: true });
+    await back.waitFor();
+    const results = await speech();
+    if (!results.active || results.cancels !== beforeResults.cancels) fail('opening results changed lesson playback before exit');
+    await back.click();
+    await tab.waitForSelector('.region-screen');
+    const leftResults = await speech();
+    if (leftResults.active || leftResults.cancels !== results.cancels + 1) fail('leaving results did not cancel active lesson speech');
+    else pass('leaving mission results cancels active lesson speech');
+
+    await tab.locator('.codex-link').click();
+    await tab.locator('.codex .speak').first().click();
+    const codex = await speech();
+    await tab.getByRole('button', { name: 'Back to the region', exact: true }).click();
+    await ear.click();
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    await tab.waitForSelector('.region-screen');
+    const afterCodex = await speech();
+    if (!codex.active || afterCodex.active !== codex.active || afterCodex.cancels !== codex.cancels) fail('leaving a silent mission interrupted Codex audio');
+    else pass('leaving a silent mission does not cancel unrelated Codex audio');
     await context.close();
   }
 
