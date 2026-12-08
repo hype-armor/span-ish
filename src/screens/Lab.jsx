@@ -28,17 +28,15 @@ export function LabScreen({ progress, persist, theme, onTheme, settings, onSetti
           <div className="panel">
             <div className="card-k">How it feels</div>
             <div className="card-v">
-              Motion, sound and haptics are the parts that are decoration. None of them changes what
-              is asked of you or how anything is scheduled, so turning all three off costs nothing
-              but the fireworks. <span id="motion-override">Your device’s reduced-motion setting takes priority over the Motion setting.</span>
+              Motion, game sounds and haptics do not affect questions or scheduling. <span id="motion-override">Your device’s reduced-motion setting takes priority over the Motion setting.</span>
             </div>
             <div className="switches">
               <button className="switch" data-on={settings.motion === "full"} aria-pressed={settings.motion === "full"} aria-describedby="motion-override"
                 onClick={() => onSettings({ motion: settings.motion === "full" ? "reduced" : "full" })}>
                 <span>Motion</span><i />
               </button>
-              <button className="switch" data-on={settings.sound} aria-pressed={settings.sound} onClick={() => toggle("sound")}>
-                <span>Sound</span><i />
+              <button className="switch" data-on={settings.sound} aria-pressed={settings.sound} aria-describedby="game-sounds-help" onClick={() => toggle("sound")}>
+                <span>Game sounds</span><i />
               </button>
               <button className="switch" data-on={settings.haptics} aria-pressed={settings.haptics} onClick={() => toggle("haptics")}>
                 <span>Haptics</span><i />
@@ -47,6 +45,7 @@ export function LabScreen({ progress, persist, theme, onTheme, settings, onSetti
                 <span>Dark</span><i />
               </button>
             </div>
+            <p className="card-v" id="game-sounds-help">This setting only controls game sound effects. Lesson audio can still play automatically during dictation.</p>
           </div>
 
           <ProgressPanel progress={progress} persist={persist} />
