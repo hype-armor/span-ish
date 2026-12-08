@@ -265,6 +265,32 @@ async function assertScrolls(page, where) {
   if (openCount !== 1) fail(`a fresh save opens ${openCount} regions; it should open exactly one`);
   else pass("a fresh save opens exactly one region");
 
+  /* The fixed map must fit above the dock, including its final row of labels. */
+  for (const [width, height] of [[568, 320], [740, 360], [360, 740]]) {
+    await page.setViewportSize({ width, height });
+    const layout = await page.evaluate(() => {
+      const dockTop = document.querySelector('.dock').getBoundingClientRect().top;
+      const mapLabels = [...document.querySelectorAll('.map-screen .node-label')];
+      const nodes = [...document.querySelectorAll('.map-screen .node')].map((node) => node.getBoundingClientRect());
+      const dock = [], rows = [];
+      for (const label of mapLabels) {
+        const { top, right, bottom, left } = label.getBoundingClientRect();
+        if (bottom > dockTop + 0.5) dock.push(label.textContent.trim());
+        if (nodes.some((node) => left < node.right && right > node.left && top < node.bottom && bottom > node.top + 0.5)) {
+          rows.push(label.textContent.trim());
+        }
+      }
+      return { count: mapLabels.length, dock, rows };
+    });
+    if (layout.count !== REGIONS.length) fail(`map is missing labels at ${width}×${height}`);
+    if (layout.dock.length) fail(`map labels overlap the dock at ${width}×${height}: ${layout.dock.join(', ')}`);
+    if (layout.rows.length) fail(`map labels overlap region buttons at ${width}×${height}: ${layout.rows.join(', ')}`);
+    if (layout.count === REGIONS.length && !layout.dock.length && !layout.rows.length) {
+      pass(`all map labels clear the dock and region buttons at ${width}×${height}`);
+    }
+  }
+  await page.setViewportSize({ width: 1000, height: 1200 });
+
   /* Lab toggle state must be available to keyboard and assistive technology. */
   await page.click('.dock-btn[aria-label^="Lab"]');
   await page.waitForSelector('.lab-screen .switch');
