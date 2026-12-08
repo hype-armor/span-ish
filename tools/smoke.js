@@ -904,80 +904,48 @@ async function assertScrolls(page, where) {
     await open.waitForSelector(".region-screen", { timeout: 5000 });
   }
 
-  /* Sudden death has to actually end on a miss, and must not clear its stage
-     by ending. Getting this wrong would hand out the boss for free. */
+  /* A Sudden Death miss ends the run without clearing the stage. On El o La
+     the missed-card label must name the noun, not just the article. */
   {
-    await open.click('.dock-btn[aria-label^="Ruta"]');
-    await open.waitForTimeout(120);
-    /* Subjunctive-or-indicative: two options, so a miss is one tap away — and
-       this region's sudden death has not been cleared in the seeded save. */
-    await open.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
-    await open.waitForSelector(".region-screen", { timeout: 5000 });
-    await open.click('.stage-btn[data-mode="sudden"]');
-    await open.waitForSelector(".mission.mode-sudden", { timeout: 5000 });
+    const context = await browser.newContext();
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.regions.gender = cleared(2);
+    await context.addInitScript((value) => {
+      localStorage.setItem('mx-pwa:mx:progress', value);
+      Math.random = () => 0; // choose the first gender card
+    }, JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
+    const sudden = tab.locator('.stage-btn[data-mode="sudden"]');
+    const boss = tab.locator('.stage-btn[data-mode="boss"]');
+    if (!await boss.isDisabled()) fail('the Sudden Death fixture started with the boss unlocked');
+    await sudden.click();
 
-    /* Alternate the two options so a miss turns up quickly, and play more than
-       one run if a lucky one reaches the end without ever being wrong. */
-    let missed = false;
-    for (let run = 0; run < 4 && !missed; run++) {
-      if (run > 0) {
-        await open.click('.mission-foot button:has-text("Run it again")');
-        await open.waitForSelector(".mission.mode-sudden .opt", { timeout: 5000 });
-      }
-      for (let i = 0; i < 20 && !missed; i++) {
-        const opts = await open.$$(".opt:not([disabled])");
-        const input = await open.$("input.answer-input:not([disabled])");
-        /* The subjunctive deck mixes choices with typed forms. Alternate the
-           options to turn a miss up quickly; on a typed card, "I don't know"
-           is a miss by definition and gets there in one. */
-        if (opts.length) await opts[i % opts.length].click();
-        else if (input) await open.click(`.mission-foot button:has-text("I don't know")`);
-        else break;
-        await open.waitForTimeout(140);
-        /* Reads the verdict rather than the option marks: a typed card has no
-           options to mark, and the correct option is marked either way. */
-        missed = !!(await open.$(".verdict-bad"));
-        const next = await open.$(".mission-foot button");
-        if (!next) break;
-        await next.click();
-        await open.waitForTimeout(220);
-        if (await open.$(".result")) break;
-      }
-    }
+    const noun = await tab.locator('.mission.mode-sudden .prompt').textContent();
+    const article = await tab.evaluate((prompt) => window.MX.genderNouns.find(([word]) => word === prompt)?.[1], noun);
+    if (!article) throw new Error(`gender card is missing an article: ${noun}`);
+    await tab.locator('.mission .opt').filter({ hasText: article === 'el' ? /la$/ : /el$/ }).click();
+    await tab.locator('.verdict-bad').waitFor();
+    await tab.getByRole('button', { name: 'See how it ended', exact: true }).press('Enter');
+    await tab.waitForSelector('.result', { timeout: 5000 });
+    if (await tab.locator('.result-h').textContent() !== 'Run ended' || await tab.locator('.ring-l').textContent() !== '0 of 1') {
+      fail('a first-card miss did not report a Sudden Death loss after one answer');
+    } else pass('a miss ends Sudden Death on the spot and reports a loss');
+    await checkResultFocus(tab, 'a Sudden Death loss');
 
-    if (!missed) fail("could not produce a miss in sudden death, so the check proved nothing");
-    else {
-      const over = await open.$(".result");
-      if (!over) fail("a miss in sudden death did not end the run");
-      else {
-        pass("a miss ends sudden death on the spot");
-        await checkResultFocus(open, 'a Sudden Death loss');
-      }
-      const headline = await open.$eval(".result-h", (e) => e.textContent.trim()).catch(() => "");
-      if (headline !== "Run ended") fail(`sudden death ended with "${headline}" rather than reporting the loss`);
-      else pass("  and it is reported as a loss, not a completion");
+    const named = tab.locator('.requeue-l span');
+    const expectedLabel = `${noun} → ${article}`;
+    if (await named.count() !== 1 || await named.textContent() !== expectedLabel || await named.getAttribute('title') !== expectedLabel) {
+      fail('the missed El o La card does not name the noun and correct article');
+    } else pass('a missed El o La card names the noun and correct article');
 
-      /* A missed card has to be nameable afterwards. On a gender card the
-         answer is "el" or "la", so a list of answers names nothing — the
-         prompt has to come with it. */
-      const named = await open.$$eval(".requeue-l span", (els) => els.map((e) => e.textContent.trim()));
-      if (!named.length) fail("a lost run listed nothing as reset and due");
-      else if (named.some((t) => t.length <= 3)) {
-        fail(`the missed list names a card as "${named.find((t) => t.length <= 3)}", which identifies nothing`);
-      } else pass("  and the missed cards are named in a way you could look up");
-    }
-
-    /* Whatever state the run ended in, get back to a screen with a dock. */
-    const back = await open.$('.mission-foot button:has-text("Back to")');
-    if (back) await back.click();
-    else await open.click('.icon-btn[aria-label="Leave this mission"]');
-    await open.waitForSelector(".region-screen", { timeout: 5000 });
-
-    if (missed) {
-      const done = await open.$eval('.stage-btn[data-mode="sudden"]', (e) => e.dataset.done);
-      if (done === "true") fail("dying in sudden death cleared the stage anyway");
-      else pass("  and dying does not clear the stage");
-    }
+    await tab.getByRole('button', { name: 'Back to El o La', exact: true }).click();
+    await tab.waitForSelector('.region-screen');
+    if (await sudden.getAttribute('data-done') !== 'false' || !await boss.isDisabled()) fail('dying in Sudden Death cleared the stage or unlocked the boss');
+    else pass('a Sudden Death loss does not clear the stage or unlock the boss');
+    await context.close();
   }
 
   /* The boss: a health bar that answers move, and lives that a miss spends. */
