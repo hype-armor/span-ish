@@ -695,8 +695,29 @@ async function assertScrolls(page, where) {
     if (during === null || during >= before) fail(`the ambush clock did not run down (${before}% then ${during}%)`);
     else pass("the clock runs down on a card answered by choosing");
 
-    /* Ambush allows seven seconds; wait it out without touching anything. */
-    await open.waitForSelector(".feedback", { timeout: 12000 });
+    const term = open.locator('.prompt-sub .term-link').first();
+    await term.click();
+    await open.waitForSelector('.gloss-card');
+    await open.$eval('.ambush-opt', (el) => el.focus());
+    if (!(await open.locator('.gloss-card').evaluate((el) => el.contains(document.activeElement)))) fail('background answer received focus behind the glossary');
+    await open.keyboard.press('Tab');
+    if (!(await open.locator('.gloss-card').evaluate((el) => el.contains(document.activeElement)))) fail('Tab escaped the glossary dialog');
+    await open.keyboard.press('Shift+Tab');
+    if (!(await open.locator('.gloss-card').evaluate((el) => el.contains(document.activeElement)))) fail('Shift+Tab escaped the glossary dialog');
+    const pausedAt = await open.$eval('.clock > i', (e) => parseFloat(e.style.width));
+    await open.waitForTimeout(8000);
+    const pausedAfter = await open.$eval('.clock > i', (e) => parseFloat(e.style.width)).catch(() => null);
+    if (pausedAfter === null || Math.abs(pausedAfter - pausedAt) > 2 || await open.$('.feedback')) fail('the clock ran out while the glossary was open');
+    else pass('the glossary holds focus and pauses the timed card');
+    await open.keyboard.press('Escape');
+    if (!(await term.evaluate((el) => el === document.activeElement))) fail('closing the glossary did not restore focus to its term');
+    await term.click();
+    await open.waitForSelector('.gloss-card');
+    await open.waitForTimeout(500);
+    await open.keyboard.press('Escape');
+
+    /* The clock must resume from its earlier position, not restart at seven seconds. */
+    await open.waitForSelector(".feedback", { timeout: 6500 });
     const timedOut = await open.evaluate(() => ({
       verdict: (document.querySelector(".verdict-text") || {}).textContent || "",
       why: ((document.querySelector(".why") || {}).textContent || "").length,
@@ -906,6 +927,36 @@ async function assertScrolls(page, where) {
     else pass("answering still fills the option it marks");
   }
   await seeded.close();
+
+  /* Drive a timed card with a controlled clock. A pause must preserve the
+     remainder before and after the deadline. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.clock.install();
+    await tab.goto(base + '/index.html', { waitUntil: 'load' });
+    await tab.waitForSelector('.map-screen .node');
+    await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
+    await tab.waitForSelector('.region-screen');
+    await tab.clock.pauseAt((await tab.evaluate(() => Date.now())) + 1000);
+    await tab.click('.stage-btn[data-mode="ambush"]');
+    await tab.waitForSelector('.mission.mode-ambush .clock');
+    await tab.clock.runFor(1000);
+    await tab.locator('.prompt-sub .term-link').first().click();
+    await tab.waitForSelector('.gloss-card');
+    await tab.clock.runFor(8000);
+    if (await tab.$('.feedback')) fail('controlled clock expired while glossary was open');
+    await tab.keyboard.press('Escape');
+    await tab.clock.runFor(4500);
+    if (await tab.$('.feedback')) fail('controlled clock expired before its remaining time');
+    else pass('the resumed clock stays open before its deadline');
+    await tab.clock.runFor(2000);
+    if (!(await tab.$('.feedback'))) fail('controlled clock did not expire after its remaining time');
+    else pass('the resumed clock expires after its remaining time');
+    await context.close();
+  }
 
   /* Replacing a backup is destructive and needs an explicit second action. */
   {

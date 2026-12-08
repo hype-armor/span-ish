@@ -29,14 +29,14 @@ export const useGlossary = () => useContext(GlossaryContext);
 
 export function GlossaryProvider({ children }) {
   const [active, setActive] = useState(null);
-  const open = useCallback((entry) => setActive(entry), []);
+  const open = useCallback((entry, trigger) => setActive({ entry, trigger }), []);
   const close = useCallback(() => setActive(null), []);
   const value = useMemo(() => ({ open, active }), [open, active]);
 
   return (
     <GlossaryContext.Provider value={value}>
       {children}
-      {active && <GlossaryModal entry={active} onClose={close} />}
+      {active && <GlossaryModal entry={active.entry} trigger={active.trigger} onClose={close} />}
     </GlossaryContext.Provider>
   );
 }
@@ -73,7 +73,7 @@ function linkString(text, seen, open) {
         key={`g${n++}`}
         type="button"
         className="term-link"
-        onClick={() => open(entry)}
+        onClick={(event) => open(entry, event.currentTarget)}
         title={`What does "${entry.term}" mean?`}
       >
         {match[0]}
@@ -87,26 +87,37 @@ function linkString(text, seen, open) {
   return parts;
 }
 
-function GlossaryModal({ entry, onClose }) {
+function GlossaryModal({ entry, trigger, onClose }) {
   const closeRef = useRef(null);
+  const backdropRef = useRef(null);
   const returnTo = useRef(null);
 
   useEffect(() => {
-    returnTo.current = document.activeElement;
+    returnTo.current = trigger;
+    /* A modal must also block pointer and programmatic focus behind it. Keep
+       each sibling's prior inert state so cleanup does not change other UI. */
+    const backdrop = backdropRef.current;
+    const siblings = backdrop ? [...backdrop.parentElement.children].filter((el) => el !== backdrop) : [];
+    const wasInert = siblings.map((el) => el.inert);
+    siblings.forEach((el) => { el.inert = true; });
     if (closeRef.current) closeRef.current.focus();
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); onClose(); }
+      /* Close is the only focusable control in this dialog. Keep both Tab
+         directions here instead of moving focus to the page behind it. */
+      if (e.key === "Tab") { e.preventDefault(); closeRef.current?.focus(); }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       window.removeEventListener("keydown", onKey);
+      siblings.forEach((el, i) => { el.inert = wasInert[i]; });
       /* Put the caret back where it was, so a drill in progress is undisturbed. */
       if (returnTo.current && returnTo.current.focus) returnTo.current.focus({ preventScroll: true });
     };
-  }, [onClose]);
+  }, [onClose, trigger]);
 
   return (
-    <div className="gloss-backdrop" onClick={onClose}>
+    <div className="gloss-backdrop" ref={backdropRef} onClick={onClose}>
       <div
         className="gloss-card"
         role="dialog"
