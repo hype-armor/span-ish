@@ -617,6 +617,7 @@ body {
 .ring-n { font-size: clamp(19px, 3.4vh, 27px); font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .ring-l { font-size: clamp(9px, 1.4vh, 10.5px); font-weight: 600; color: var(--faint); letter-spacing: .06em; text-transform: uppercase; }
 .result-h { font-size: clamp(16px, 2.7vh, 19px); font-weight: 800; margin: 0; letter-spacing: -.02em; }
+.result-h:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r-sm); }
 .result-p { font-size: clamp(12px, 1.8vh, 13.5px); color: var(--muted); margin: 0 auto; max-width: 42ch; line-height: 1.5; }
 .result-note { font-size: clamp(11.5px, 1.75vh, 13px); margin: 0 auto; max-width: 44ch; line-height: 1.45; }
 .result-note.warn { color: var(--accent); }

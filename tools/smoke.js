@@ -349,6 +349,17 @@ async function assertScrolls(page, where) {
   await page.click('.icon-btn[aria-label="Back to the region"]');
   await page.waitForSelector(".region-screen", { timeout: 5000 });
 
+  async function checkResultFocus(tab, label) {
+    const result = tab.locator('.result');
+    const heading = result.getByRole('heading', { level: 2 });
+    const score = await result.locator('.ring-l').textContent();
+    if (await heading.count() !== 1 || !await heading.evaluate((el, expected) => {
+      const description = document.getElementById(el.getAttribute('aria-describedby'));
+      return document.activeElement === el && description?.textContent === expected;
+    }, score)) fail(`${label} does not focus a results heading with the score`);
+    else pass(`${label} focuses the results heading and describes the score`);
+  }
+
   /* play a mission to the end: answer, advance, repeat */
   await page.click(".stage-btn:not([disabled])");
   await page.waitForSelector(".mission", { timeout: 5000 });
@@ -366,15 +377,27 @@ async function assertScrolls(page, where) {
     const next = await page.$(".mission-foot button");
     if (!next) break;
     const label = await next.textContent();
+    if (/results|ended|Finish/.test(label)) {
+      await next.focus();
+      await page.keyboard.press('Enter');
+      finished = true;
+      break;
+    }
     await next.click();
     await page.waitForTimeout(120);
-    if (/results|ended|Finish/.test(label)) { finished = true; break; }
   }
   if (answered < 5) fail(`the mission stopped after ${answered} answers`);
   else if (!finished) fail(`played ${answered} cards but the mission never reached its results`);
   else pass(`played a full mission of ${answered} cards through to the results`);
 
   await page.waitForSelector(".result", { timeout: 5000 });
+  await checkResultFocus(page, 'keyboard completion');
+  for (const name of ['Run it again', 'Back to Los Cimientos']) {
+    await page.keyboard.press('Tab');
+    if (!await page.getByRole('button', { name, exact: true }).evaluate((el) => el === document.activeElement)) {
+      fail(`Tab from results did not reach ${name}`);
+    } else pass(`Tab from results reaches ${name}`);
+  }
   const tally = await page.$$eval(".tally-n", (els) => els.map((e) => e.textContent.trim()));
   if (!tally.length || !/^\+\d+$/.test(tally[0])) fail(`the results screen showed no XP (${tally.join(", ") || "nothing"})`);
   else pass(`the results screen paid out ${tally[0]} XP`);
@@ -926,7 +949,10 @@ async function assertScrolls(page, where) {
     else {
       const over = await open.$(".result");
       if (!over) fail("a miss in sudden death did not end the run");
-      else pass("a miss ends sudden death on the spot");
+      else {
+        pass("a miss ends sudden death on the spot");
+        await checkResultFocus(open, 'a Sudden Death loss');
+      }
       const headline = await open.$eval(".result-h", (e) => e.textContent.trim()).catch(() => "");
       if (headline !== "Run ended") fail(`sudden death ended with "${headline}" rather than reporting the loss`);
       else pass("  and it is reported as a loss, not a completion");
@@ -1024,6 +1050,7 @@ async function assertScrolls(page, where) {
     if (await flash.count() !== 1) fail('the first boss flash timer cleared the newer flash');
     else pass('the newer boss flash outlasts the previous timer');
     await open.locator('.mission-foot button').click();
+    await checkResultFocus(open, 'a Boss loss');
     await open.getByRole('button', { name: 'Run it again', exact: true }).click();
     await open.waitForSelector('.mission.mode-boss .opt');
     if (await open.locator('.flash-slot .flash').count() || await hp() !== maxHp || await hearts() !== startHearts) {
