@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "../react.js";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "../react.js";
 import { MODES } from "../lib/game.js";
 import { burst, sfx } from "../lib/juice.js";
 
@@ -22,6 +22,11 @@ export function MissionResult({ region, stage, outcome, onRestart, onExit, motio
   const right = results.filter((r) => r.right).length;
   const total = results.length;
   const percent = total ? Math.round((right / total) * 100) : 0;
+
+  const headingRef = useRef(null);
+  useLayoutEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
 
   const [shown, setShown] = useState(0);
   useEffect(() => {
@@ -107,11 +112,11 @@ export function MissionResult({ region, stage, outcome, onRestart, onExit, motio
               </svg>
               <div className="ring-mid">
                 <div className="ring-n" style={{ color: colour }}>{percent}%</div>
-                <div className="ring-l">{right} of {total}</div>
+                <div className="ring-l" id="mission-result-score">{right} of {total}</div>
               </div>
             </div>
 
-            <div className="result-h">{headline}</div>
+            <h2 className="result-h" ref={headingRef} tabIndex={-1} aria-describedby="mission-result-score">{headline}</h2>
 
             {levelled && (
               <div className="levelup" role="status">
