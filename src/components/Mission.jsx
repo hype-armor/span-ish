@@ -5,6 +5,7 @@ import { matches } from "../lib/text.js";
 import { buildRound, bossRound, previewInterval, isDue } from "../lib/srs.js";
 import { MODES, TIMED_MODES, comboMultiplier } from "../lib/game.js";
 import { sfx } from "../lib/juice.js";
+import { useSpeech } from "../lib/speech.js";
 import { MissionResult } from "./Results.jsx";
 import { Glossed, useGlossary } from "./Glossary.jsx";
 
@@ -74,7 +75,8 @@ const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
  * memory and mostly inflates your sense of knowing. A miss sets the card due
  * immediately, so it returns in the next session regardless.
  */
-export function Mission({ region, stage, progress, speak, onFinish, onExit, motion, canvasRef }) {
+export function Mission({ region, stage, progress, onFinish, onExit, motion, canvasRef }) {
+  const speak = useSpeech({ cancelOnUnmount: true });
   const mode = stage.mode;
   const { active: glossOpen } = useGlossary();
 

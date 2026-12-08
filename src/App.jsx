@@ -270,7 +270,6 @@ export function App() {
               region={region}
               stage={stagesFor(region).find((s) => s.id === view.stage)}
               progress={progress}
-              speak={speak}
               motion={motion}
               canvasRef={canvasRef}
               onFinish={finishMission}
