@@ -8,7 +8,8 @@ export function Hud({ game, points, summary }) {
   const level = levelProgress(points);
   const streak = streakStatus(game, Date.now());
   const day = game.today;
-  const goal = Math.min(1, day.due / DAILY_GOAL);
+  const goalCount = Math.max(0, Math.min(day.due, DAILY_GOAL));
+  const goal = goalCount / DAILY_GOAL;
 
   return (
     <header className="hud">
@@ -17,9 +18,17 @@ export function Hud({ game, points, summary }) {
         <span className="hud-lv-bar"><i style={{ width: level.fraction * 100 + "%" }} /></span>
       </div>
 
-      <div className="hud-goal" aria-label={`${day.due} of ${DAILY_GOAL} scheduled items today`}>
+      <div
+        className="hud-goal"
+        role="progressbar"
+        aria-label="Daily goal: correct answers on new or due cards"
+        aria-valuemin={0}
+        aria-valuemax={DAILY_GOAL}
+        aria-valuenow={goalCount}
+        aria-valuetext={`${goalCount} of ${DAILY_GOAL}`}
+      >
         <span className="hud-goal-bar" data-met={day.goalMet}><i style={{ width: goal * 100 + "%" }} /></span>
-        <span className="hud-goal-n">{Math.min(day.due, DAILY_GOAL)}/{DAILY_GOAL}</span>
+        <span className="hud-goal-n" aria-hidden="true">{goalCount}/{DAILY_GOAL}</span>
       </div>
 
       <div className="hud-right">
