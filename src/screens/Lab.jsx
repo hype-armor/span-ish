@@ -30,20 +30,20 @@ export function LabScreen({ progress, persist, theme, onTheme, settings, onSetti
             <div className="card-v">
               Motion, sound and haptics are the parts that are decoration. None of them changes what
               is asked of you or how anything is scheduled, so turning all three off costs nothing
-              but the fireworks.
+              but the fireworks. <span id="motion-override">Your device’s reduced-motion setting takes priority over the Motion setting.</span>
             </div>
             <div className="switches">
-              <button className="switch" data-on={settings.motion === "full"}
+              <button className="switch" data-on={settings.motion === "full"} aria-pressed={settings.motion === "full"} aria-describedby="motion-override"
                 onClick={() => onSettings({ motion: settings.motion === "full" ? "reduced" : "full" })}>
                 <span>Motion</span><i />
               </button>
-              <button className="switch" data-on={settings.sound} onClick={() => toggle("sound")}>
+              <button className="switch" data-on={settings.sound} aria-pressed={settings.sound} onClick={() => toggle("sound")}>
                 <span>Sound</span><i />
               </button>
-              <button className="switch" data-on={settings.haptics} onClick={() => toggle("haptics")}>
+              <button className="switch" data-on={settings.haptics} aria-pressed={settings.haptics} onClick={() => toggle("haptics")}>
                 <span>Haptics</span><i />
               </button>
-              <button className="switch" data-on={theme === "dark"} onClick={onTheme}>
+              <button className="switch" data-on={theme === "dark"} aria-pressed={theme === "dark"} onClick={onTheme}>
                 <span>Dark</span><i />
               </button>
             </div>
