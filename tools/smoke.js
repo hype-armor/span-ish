@@ -444,7 +444,7 @@ async function assertScrolls(page, where) {
   }
 
   /* The HUD exposes the same capped daily-goal progress as it displays. */
-  for (const count of [0, 5, 15, 16]) {
+  for (const count of [-1, 0, 5, 15, 16]) {
     const context = await browser.newContext({ timezoneId: 'UTC' });
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
@@ -454,11 +454,11 @@ async function assertScrolls(page, where) {
     await tab.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
     await tab.goto(base + '/index.html');
     await tab.waitForSelector('.map-screen');
-    const goal = tab.getByRole('progressbar', { name: 'Daily goal', exact: true });
-    const expected = Math.min(15, count);
+    const goal = tab.getByRole('progressbar', { name: 'Daily goal: correct answers on new or due cards', exact: true });
+    const expected = Math.max(0, Math.min(15, count));
     if (await goal.count() !== 1 || await goal.getAttribute('aria-valuemin') !== '0' ||
         await goal.getAttribute('aria-valuemax') !== '15' || await goal.getAttribute('aria-valuenow') !== String(expected) ||
-        await goal.getAttribute('aria-valuetext') !== `${expected} of 15 correct answers on new or due cards` ||
+        await goal.getAttribute('aria-valuetext') !== `${expected} of 15` ||
         await goal.locator('.hud-goal-n').textContent() !== `${expected}/15`) {
       fail(`the HUD daily-goal display and accessible value disagree at ${count} answers`);
     } else pass(`the HUD describes the displayed daily goal at ${count} answers`);
