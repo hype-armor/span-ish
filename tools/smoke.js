@@ -268,8 +268,8 @@ async function assertScrolls(page, where) {
   /* Lab toggle state must be available to keyboard and assistive technology. */
   await page.click('.dock-btn[aria-label^="Lab"]');
   await page.waitForSelector('.lab-screen .switch');
-  for (const label of ['Motion', 'Sound', 'Haptics', 'Dark']) {
-    const toggle = page.locator('.lab-screen .switch').filter({ hasText: label });
+  for (const label of ['Motion', 'Game sounds', 'Haptics', 'Dark']) {
+    const toggle = page.getByRole('button', { name: label, exact: true });
     const before = await toggle.getAttribute('aria-pressed');
     if (!['true', 'false'].includes(before)) { fail(`${label} does not expose its toggle state`); continue; }
     await toggle.focus();
@@ -1187,6 +1187,34 @@ async function assertScrolls(page, where) {
       return r.bottom <= innerHeight && r.top >= 0;
     });
     if (!footerVisible) fail(`Next button is not visible at ${viewport.width}×${viewport.height}`);
+    await context.close();
+  }
+
+  /* Lesson audio is independent of the game sound effects setting. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.lessonSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.lessonSpeech.push(utterance.text);
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html', { waitUntil: 'load' });
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    const toggle = tab.getByRole('button', { name: 'Game sounds', exact: true, pressed: false });
+    const description = await toggle.getAttribute('aria-describedby', { timeout: 5000 });
+    const help = tab.locator(`#${description}`);
+    if (!await help.isVisible() || !/lesson audio.*automatically.*dictation/i.test(await help.textContent())) fail('Game sounds does not explain automatic lesson audio');
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
+    await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    await tab.click('.stage-btn[data-mode="ear"]');
+    await tab.getByRole('button', { name: "I don't know" }).click();
+    const before = await tab.evaluate(() => window.lessonSpeech.length);
+    if (before !== 0) fail('the first By Ear card requested speech without Play');
+    await tab.getByRole('button', { name: 'Next', exact: true }).click();
+    await tab.waitForFunction((count) => window.lessonSpeech.length > count, before);
+    pass('dictation still requests lesson audio with game sounds off');
     await context.close();
   }
 
