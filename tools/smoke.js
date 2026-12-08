@@ -418,6 +418,31 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Only a one-day miss with a banked grace day needs the grace-day notice. */
+  for (const [last, freezes, explanation] of [
+    ['2026-12-07', 1, 'Not cleared yet today.'],
+    ['2026-12-06', 1, 'Meet today’s goal to use a grace day and keep your streak.'],
+    ['2026-12-06', 0, 'Clear the goal today to start one.'],
+  ]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.today.key = '2026-12-08';
+    save.game.streak = { count: 4, best: 4, last, freezes };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.clock.setFixedTime(new Date('2026-12-08T12:00:00Z'));
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    const notice = tab.locator('.today-screen .tile').filter({ hasText: 'day streak' }).locator('.tile-x');
+    const expected = explanation + (freezes ? ' · 1 grace day banked' : '');
+    const stored = await tab.evaluate(() => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).game.streak.freezes);
+    if (await notice.textContent() !== expected || stored !== freezes) fail(`Today misreports grace days for ${last} and balance ${freezes}`);
+    else if (await notice.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) fail('the streak notice overflows at 280px');
+    else pass(`Today explains the streak for ${last} and balance ${freezes} without spending a grace day`);
+    await context.close();
+  }
+
   /* Today's shortcut has to send you where it says it will. Before the Arena
      opens it points at an ordinary region, and promising the Arena and
      delivering somewhere else would be a small lie told daily. */
