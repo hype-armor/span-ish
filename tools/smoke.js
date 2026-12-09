@@ -1822,6 +1822,54 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Codex and Lab share table headers. Both themes need 4.5:1 for normal text. */
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.reviews.new = { right: 1, wrong: 0 };
+    save.scores.rules = { right: 1, total: 1, best: 1 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'Suffix map', exact: true }).click();
+
+    const luminance = (color) => {
+      const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
+      if (!rgb) throw new Error(`expected an opaque sRGB table color, got ${color}`);
+      const [r, g, b] = rgb.slice(1).map((value) => {
+        const channel = Number(value) / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const [screen, selector, requiredHeader] of [
+      ['Codex', '.codex', 'English'], ['Lab', '.lab-screen', 'Scheduled interval'],
+    ]) {
+      if (screen === 'Lab') await tab.click('.dock-btn[aria-label^="Lab"]');
+      const headers = tab.locator(selector).getByRole('columnheader');
+      await tab.locator(selector).getByRole('columnheader', { name: requiredHeader, exact: true }).waitFor();
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        const colors = await headers.evaluateAll((els) => els.map((el) => {
+          const { color, backgroundColor } = getComputedStyle(el);
+          return [color, backgroundColor];
+        }));
+        const worst = Math.min(...colors.map(([color, background]) => {
+          const a = luminance(color), b = luminance(background);
+          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        }));
+        const result = `${screen} table headers have ${worst.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (!colors.length || worst < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await context.close();
+  }
+
   /* Follow system color changes until the learner selects a manual theme. */
   {
     const context = await browser.newContext({ colorScheme: 'light' });
