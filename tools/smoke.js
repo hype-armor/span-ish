@@ -2671,6 +2671,40 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Recon can draw dictation; missing speech is a card-level warning. */
+  for (const [speechAvailable, dictation] of [[false, true], [true, true], [false, false]]) {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript(({ save, speechAvailable }) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      if (!speechAvailable) delete window.speechSynthesis;
+    }, { save: UNLOCKED, speechAvailable });
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    if (await tab.evaluate(() => 'speechSynthesis' in window) !== speechAvailable) throw new Error('incorrect speech API fixture');
+    await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    await tab.evaluate(async (listen) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', 'plain');
+      const index = pool.findIndex((card) => !!card.listen === listen);
+      if (index < 0) throw new Error('missing Recon speech fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    }, dictation);
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const mission = tab.locator('.mission.mode-plain');
+    await mission.waitFor();
+    const warning = mission.locator('.no-voice');
+    const showsDictation = await mission.getByRole('button', { name: 'Play dictation', exact: true }).count() === 1;
+    if (showsDictation !== dictation) fail('Recon did not draw the expected speech fixture');
+    else if (!speechAvailable && dictation) {
+      if (!await warning.isVisible() || !/This browser has no speech synthesis\. Dictation cards need it to play the prompt\./.test(await warning.textContent())) {
+        fail('Recon dictation does not explain the missing speech requirement');
+      } else pass('Recon dictation explains the missing speech requirement');
+    } else if (await warning.count()) fail('Recon shows the speech warning when it does not apply');
+    else pass(`Recon omits the warning ${speechAvailable ? 'with the speech API' : 'on a non-dictation card'}`);
+    await context.close();
+  }
+
   /* Lesson audio is independent of the game sound effects setting. */
   {
     const context = await browser.newContext();
