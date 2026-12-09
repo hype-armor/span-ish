@@ -14,6 +14,7 @@ export function ProgressPanel({ progress, persist }) {
   const [status, setStatus] = useState(null);
   const [armed, setArmed] = useState(false);
   const [replacement, setReplacement] = useState(null);
+  const opener = useRef(null);
   const replaceButton = useRef(null);
   const cancelButton = useRef(null);
 
@@ -34,7 +35,8 @@ export function ProgressPanel({ progress, persist }) {
     return () => window.removeEventListener("storage", onStorage);
   }, [replacement]);
 
-  const copy = async () => {
+  const copy = async (event) => {
+    opener.current = event.currentTarget;
     setReplacement(null);
     setArmed(false);
     const dump = JSON.stringify(progress);
@@ -46,6 +48,23 @@ export function ProgressPanel({ progress, persist }) {
     } catch {
       setStatus({ ok: true, msg: "Clipboard blocked — select the text below and copy it manually." });
     }
+  };
+
+  const openPaste = (event) => {
+    opener.current = event.currentTarget;
+    setReplacement(null);
+    setArmed(false);
+    setText("");
+    setOpen(true);
+    setStatus(null);
+  };
+
+  const close = () => {
+    setReplacement(null);
+    setArmed(false);
+    setOpen(false);
+    opener.current?.focus();
+    opener.current = null;
   };
 
   /* Anything pasted in was written by some other device, possibly an older
@@ -140,7 +159,7 @@ export function ProgressPanel({ progress, persist }) {
 
       <div className="actions">
         <button className="btn ghost" onClick={copy}>Copy progress</button>
-        <button className="btn quiet" onClick={() => { setReplacement(null); setArmed(false); setText(""); setOpen(true); setStatus(null); }}>
+        <button className="btn quiet" onClick={openPaste}>
           Paste to restore
         </button>
         <button className="btn danger" onClick={reset}>
@@ -166,7 +185,7 @@ export function ProgressPanel({ progress, persist }) {
                 Replace everything
               </button>
             )}
-            <button className="btn quiet" onClick={() => { setReplacement(null); setArmed(false); setOpen(false); }}>Close</button>
+            <button className="btn quiet" onClick={close}>Close</button>
           </div>
           {replacement && (
             <div className="status" role="alert">

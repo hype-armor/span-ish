@@ -2440,6 +2440,40 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Closing the progress field must return to its most recent opener. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => new Promise((resolve) => { window.finishProgressCopy = resolve; }) },
+      });
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    const copy = 'Copy progress';
+    const paste = 'Paste to restore';
+    const button = (name) => tab.getByRole('button', { name, exact: true });
+    const focused = (name) => button(name).evaluate((el) => el === document.activeElement);
+    for (const [first, second, next] of [[copy, null, paste], [paste, null, 'Reset all'], [copy, paste, 'Reset all']]) {
+      await button(first).press('Enter');
+      if (second) await button(second).press('Enter');
+      await tab.getByRole('textbox', { name: 'Progress data' }).waitFor();
+      await button('Close').press('Enter');
+      const opener = second ?? first;
+      if (await tab.getByRole('textbox', { name: 'Progress data' }).count() || !await focused(opener)) {
+        fail(`closing the progress field does not restore focus to ${opener}`);
+      } else pass(`closing the progress field restores focus to ${opener}${second ? ' after switching openers' : ''}`);
+      if (first === copy) await tab.evaluate(() => window.finishProgressCopy());
+      await tab.keyboard.press('Tab');
+      if (!await focused(next)) fail(`Tab after closing the progress field does not reach ${next}`);
+    }
+    if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== UNLOCKED) fail('opening and closing the progress field changes saved progress');
+    await context.close();
+  }
+
   /* Replacing a backup is destructive and needs an explicit second action. */
   {
     const context = await browser.newContext();
