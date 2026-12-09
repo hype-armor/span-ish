@@ -79,27 +79,29 @@ export function MapScreen({ game, progress, now, onRegion }) {
                       : `${region.name} is locked`
                   }
                 >
-                  <svg className="node-ring" viewBox="0 0 36 36" aria-hidden="true">
-                    <circle className="node-track" cx="18" cy="18" r={RADIUS} />
-                    {/* A round cap paints a dot even on a dash of length zero. */}
-                    <circle
-                      className="node-fill"
-                      cx="18"
-                      cy="18"
-                      r={RADIUS}
-                      visibility={percent === 0 ? "hidden" : undefined}
-                      strokeDasharray={`${percent} 100`}
-                    />
-                  </svg>
-                  <span className="node-glyph" aria-hidden="true">{unlocked ? region.glyph : "🔒"}</span>
-                  {due > 0 && <span className="node-pip" aria-hidden="true">{due}</span>}
-                  <span className="node-stages" aria-hidden="true">
-                    {Array.from({ length: total }, (_, i) => (
-                      <i key={i} data-on={i < done} />
-                    ))}
+                  <span className="node-disc" aria-hidden="true">
+                    <svg className="node-ring" viewBox="0 0 36 36">
+                      <circle className="node-track" cx="18" cy="18" r={RADIUS} />
+                      {/* A round cap paints a dot even on a dash of length zero. */}
+                      <circle
+                        className="node-fill"
+                        cx="18"
+                        cy="18"
+                        r={RADIUS}
+                        visibility={percent === 0 ? "hidden" : undefined}
+                        strokeDasharray={`${percent} 100`}
+                      />
+                    </svg>
+                    <span className="node-glyph">{unlocked ? region.glyph : "🔒"}</span>
+                    {due > 0 && <span className="node-pip">{due}</span>}
+                    <span className="node-stages">
+                      {Array.from({ length: total }, (_, i) => (
+                        <i key={i} data-on={i < done} />
+                      ))}
+                    </span>
                   </span>
+                  <span className="node-label">{region.name}</span>
                 </button>
-                <span className="node-label">{region.name}</span>
               </div>
             );
           })}

@@ -299,7 +299,7 @@ async function assertScrolls(page, where) {
     const layout = await page.evaluate(() => {
       const dockTop = document.querySelector('.dock').getBoundingClientRect().top;
       const mapLabels = [...document.querySelectorAll('.map-screen .node-label')];
-      const nodes = [...document.querySelectorAll('.map-screen .node')].map((node) => node.getBoundingClientRect());
+      const nodes = [...document.querySelectorAll('.map-screen .node-disc')].map((node) => node.getBoundingClientRect());
       const dock = [], rows = [];
       for (const label of mapLabels) {
         const { top, right, bottom, left } = label.getBoundingClientRect();
@@ -315,6 +315,34 @@ async function assertScrolls(page, where) {
     if (layout.rows.length) fail(`map labels overlap region buttons at ${width}×${height}: ${layout.rows.join(', ')}`);
     if (layout.count === REGIONS.length && !layout.dock.length && !layout.rows.length) {
       pass(`all map labels clear the dock and region buttons at ${width}×${height}`);
+    }
+  }
+  await page.setViewportSize({ width: 900, height: 780 });
+  const firstNode = page.getByRole('button', { name: /^Los Cimientos,/ });
+  const lockedNode = page.getByRole('button', { name: 'Los Atajos is locked', exact: true });
+  const clickMapPart = async (part) => {
+    const box = await part.boundingBox();
+    if (!box) throw new Error('missing map target');
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  if (!await lockedNode.isDisabled()) fail('the map no longer disables locked regions');
+  await clickMapPart(lockedNode.locator('.node-label'));
+  if (!await page.locator('.map-screen').count()) fail('clicking a locked region label opens a region');
+  else pass('clicking a locked region label stays on the map');
+  for (const target of ['name', 'icon', 'Enter']) {
+    if (target === 'Enter') {
+      await firstNode.focus();
+      await page.keyboard.press('Tab');
+      const dockFocused = await page.getByRole('button', { name: 'Ruta — The road', exact: true }).evaluate((el) => el === document.activeElement);
+      await page.keyboard.press('Shift+Tab');
+      if (!dockFocused || !await firstNode.evaluate((el) => el === document.activeElement)) fail('the map does not keep one tab stop for its open region');
+      else pass('Tab skips locked regions and returns to the single open region button');
+      await page.keyboard.press('Enter');
+    } else await clickMapPart(firstNode.locator(target === 'name' ? '.node-label' : '.node-disc'));
+    if (!await page.locator('.region-screen').getByRole('heading', { name: 'Los Cimientos', exact: true }).count()) fail(`Los Cimientos does not open through its ${target}`);
+    else {
+      pass(`Los Cimientos opens through its ${target}`);
+      await page.getByRole('button', { name: 'Back to the map', exact: true }).click();
     }
   }
   await page.setViewportSize({ width: 1000, height: 1200 });
