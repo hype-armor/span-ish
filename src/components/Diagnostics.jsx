@@ -2,6 +2,7 @@ import React, { useMemo } from "../react.js";
 import { Table } from "./bits.jsx";
 import { REVIEW_BANDS, MIN_REVIEWS_TO_READ } from "../lib/srs.js";
 import { cardsFor, MODULES } from "../lib/decks.js";
+import { REGIONS } from "../lib/game.js";
 
 const LABELS = {
   new: "first sight",
@@ -54,14 +55,13 @@ function ScheduleDiagnostics({ progress }) {
     return { band, right, total, rate: total ? Math.round((100 * right) / total) : null };
   }).filter((b) => b.total > 0);
 
-  const answered = bands.reduce((n, b) => n + b.total, 0);
+  const hasBands = bands.length > 0;
 
-  const modules = MODULES.filter((m) => progress.scores[m])
-    .map((m) => {
-      const s = progress.scores[m];
-      return { mod: m, total: s.total, rate: s.total ? Math.round((100 * s.right) / s.total) : 0 };
-    })
-    .sort((a, b) => a.rate - b.rate);
+  const modules = MODULES.flatMap((mod) => {
+    const { total, right } = progress.scores[mod] || {};
+    if (!Number.isSafeInteger(total) || total <= 0 || !Number.isSafeInteger(right) || right < 0 || right > total) return [];
+    return [{ mod, total, rate: Math.round((100 * right) / total) }];
+  }).sort((a, b) => a.rate - b.rate);
 
   const leeches = Object.entries(progress.items || {})
     .filter(([id, item]) => labelFor.has(id) && (item.lapses || 0) >= LEECH_THRESHOLD)
@@ -69,44 +69,41 @@ function ScheduleDiagnostics({ progress }) {
     .slice(0, 12)
     .map(([id, item]) => ({ id, lapses: item.lapses, label: labelFor.get(id) || id }));
 
-  if (!answered) {
-    return (
-      <div className="panel">
-        <div className="card-k">How the schedule is doing</div>
+  return (
+    <div className="panel">
+      <div className="card-k">How the schedule is doing</div>
+      {hasBands ? (
+        <>
+          <div className="card-v" style={{ maxWidth: "58ch" }}>
+            Day ranges show the scheduled interval, not the time since the last review. They can include
+            reviews you took early or late. First sight and just missed are separate groups.
+            For reviews taken on schedule, 85–90% is a rough guide. Judge a row only once it has
+            a few dozen answers.
+          </div>
+
+          <Table head={["Scheduled interval", "Answered", "Held"]}>
+            {bands.map((b) => (
+              <tr key={b.band}>
+                <td className="key">{LABELS[b.band] || b.band}</td>
+                <td className="dim">{b.total}</td>
+                <td className="mono term" style={{
+                  color: b.total < MIN_REVIEWS_TO_READ ? "var(--faint)"
+                    : b.rate >= 85 ? "var(--good)"
+                    : b.rate >= 70 ? "var(--primary)"
+                    : "var(--bad)",
+                }}>
+                  {b.rate}%{b.total < MIN_REVIEWS_TO_READ ? " · too few" : ""}
+                </td>
+              </tr>
+            ))}
+          </Table>
+        </>
+      ) : (
         <div className="card-v" style={{ maxWidth: "58ch" }}>
           Nothing to report yet. Once you have finished a few rounds this will show how well each
           review interval is holding up, which is what decides whether the schedule needs changing.
         </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="panel">
-      <div className="card-k">How the schedule is doing</div>
-      <div className="card-v" style={{ maxWidth: "58ch" }}>
-        Day ranges show the scheduled interval, not the time since the last review. They can include
-        reviews you took early or late. First sight and just missed are separate groups.
-        For reviews taken on schedule, 85–90% is a rough guide. Judge a row only once it has
-        a few dozen answers.
-      </div>
-
-      <Table head={["Scheduled interval", "Answered", "Held"]}>
-        {bands.map((b) => (
-          <tr key={b.band}>
-            <td className="key">{LABELS[b.band] || b.band}</td>
-            <td className="dim">{b.total}</td>
-            <td className="mono term" style={{
-              color: b.total < MIN_REVIEWS_TO_READ ? "var(--faint)"
-                : b.rate >= 85 ? "var(--good)"
-                : b.rate >= 70 ? "var(--primary)"
-                : "var(--bad)",
-            }}>
-              {b.rate}%{b.total < MIN_REVIEWS_TO_READ ? " · too few" : ""}
-            </td>
-          </tr>
-        ))}
-      </Table>
+      )}
 
       {modules.length > 0 && (
         <>
@@ -118,7 +115,7 @@ function ScheduleDiagnostics({ progress }) {
           <Table head={["Topic", "Answered", "Correct"]}>
             {modules.map((m) => (
               <tr key={m.mod}>
-                <td className="key">{m.mod}</td>
+                <td className="key">{REGIONS.find((r) => r.mod === m.mod)?.name ?? m.mod}</td>
                 <td className="dim">{m.total}</td>
                 <td className="mono term">{m.rate}%</td>
               </tr>
@@ -127,7 +124,7 @@ function ScheduleDiagnostics({ progress }) {
         </>
       )}
 
-      {leeches.length > 0 && (
+      {hasBands && leeches.length > 0 && (
         <>
           <div className="card-k" style={{ marginTop: 22 }}>Cards you keep missing</div>
           <div className="card-v" style={{ maxWidth: "58ch" }}>
