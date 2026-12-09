@@ -424,8 +424,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                 >▶</button>
                 {!VOICE && (
                   <p className="no-voice">
-                    This browser has no speech synthesis, so there is nothing to hear. Dictation needs
-                    one — every other mission works without it.
+                    This browser has no speech synthesis. Dictation cards need it to play the prompt.
                   </p>
                 )}
               </div>
