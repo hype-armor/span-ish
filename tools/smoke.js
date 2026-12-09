@@ -2142,6 +2142,45 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* La Plática teaches both meanings of ahorita without changing its card ID. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("La Plática")) .node');
+    };
+    const bothMeanings = 'right now or in a bit';
+    const hasExamples = (text) => text.includes('Estamos en el centro ahorita') && text.includes('downtown right now') &&
+      text.includes('Ahorita te llamo') && text.includes('call you in a bit');
+    await openRegion();
+    await tab.click('.codex-link');
+    const row = tab.locator('.codex-body tr').filter({ has: tab.getByRole('button', { name: 'Play ahorita', exact: true }) });
+    if (!await row.getByRole('cell', { name: bothMeanings, exact: true }).count() || !hasExamples(await row.textContent())) {
+      fail('the La Plática Codex does not explain both meanings of ahorita');
+    } else pass('the La Plática Codex gives an example for each meaning of ahorita');
+    for (const [phrase, verdict] of [['ahorita', 'good'], ['nomás', 'bad']]) {
+      await openRegion();
+      await tab.evaluate(async (phrase) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('connectors', 'plain');
+        const index = pool.findIndex((card) => card.id === 'con:' + phrase);
+        if (index < 0) throw new Error(`missing connector card ID: ${phrase}`);
+        Math.random = () => (index + 0.5) / pool.length;
+      }, phrase);
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      await mission.locator('.opt').filter({ hasText: bothMeanings }).click();
+      if (await mission.locator('.prompt').textContent() !== phrase || !await mission.locator(`.verdict-${verdict}`).count() ||
+          (phrase === 'ahorita' && !hasExamples(await mission.locator('.feedback .why').textContent()))) {
+        fail(`the connector drill does not grade or explain ${phrase} correctly`);
+      } else pass(`the connector drill ${verdict === 'good' ? 'accepts both meanings for ahorita' : 'rejects the ahorita gloss for nomás'}`);
+    }
+    await context.close();
+  }
+
   /* An accepted suffix variant is not a misspelling of the combined answer. */
   {
     const context = await browser.newContext();

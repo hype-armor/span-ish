@@ -45,8 +45,8 @@ window.MX.connectors = [
   },
   {
     p: "ahorita",
-    m: "in a bit",
-    u: "Elastic — anywhere from thirty seconds to never.",
+    m: "right now or in a bit",
+    u: "Context tells you which: Estamos en el centro ahorita (we’re downtown right now). Ahorita te llamo (I’ll call you in a bit).",
     conf: ["nomás", "ni modo"]
   },
   {
