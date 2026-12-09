@@ -59,6 +59,17 @@ function forgeParts(card) {
 
 const fold = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
+/* Suffix rules accept multiple spellings. On a correct answer, show a hint
+   only for an accent difference and give the spelling of that same variant. */
+function suffixSpellingCue(typed, variants) {
+  const written = (s) => s.trim().toLowerCase().normalize("NFC");
+  const withoutAcute = (s) => s.normalize("NFD").replace(/\u0301/g, "");
+  const answer = written(typed);
+  if (variants.some((s) => written(s) === answer)) return null;
+  const plain = withoutAcute(answer);
+  return variants.find((s) => withoutAcute(written(s)) === plain);
+}
+
 /* Dictation is unanswerable without a voice, and silently playing nothing
    looks like a broken button rather than a missing feature. */
 const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -335,6 +346,9 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   if (!card) return null;
 
   const nextIn = answered ? previewInterval(history, verdict === "right") : 0;
+  const spellingCue = verdict === "right" && card.canon && typed
+    ? (Array.isArray(card.a) ? suffixSpellingCue(typed, card.a) : (typed.trim() !== card.canon ? card.canon : null))
+    : null;
   const hasBlank = card.q && card.q.indexOf(BLANK) >= 0;
   const ambush = mode === "ambush" && card.kind === "mc" && card.opts.length === 2;
   const forge = mode === "forge" ? forgeParts(card) : null;
@@ -505,9 +519,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                   <span className="verdict-text">
                     {verdict === "right" ? "Correct" : "The answer is "}
                     {verdict === "right" ? (
-                      /* right, but the accents were forgiven — show the spelling */
-                      card.canon && typed && typed.trim() !== card.canon ? (
-                        <> — spelled <span className="mono">{card.canon}</span></>
+                      spellingCue ? (
+                        <> — spelled <span className="mono">{spellingCue}</span></>
                       ) : null
                     ) : (
                       <span className="mono">{card.canon || card.a}</span>
