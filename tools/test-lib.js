@@ -303,6 +303,23 @@ const srs = load("src/lib/srs.js");
     throws(() => cn.shellFiles('const CACHE = "x";')), "sw.js: could not find the SHELL list");
 }
 
+/* ---------- loading saved review history ---------- */
+
+{
+  const { normalise } = load("src/lib/progress.js");
+  const scores = { rules: { right: 5, total: 6, best: 83 } };
+  const items = { "rul:sfx:-tion": item({ right: 1, streak: 1, interval: 3, due: 123, last: 100 }) };
+  const saved = {
+    scores, items,
+    reviews: { new: null, relearning: 5, "1-3": [], "4-9": { right: "7", wrong: 2 }, retired: { right: 1, wrong: 0 } },
+  };
+  const result = normalise(saved);
+  check("loading skips malformed review band entries and keeps valid neighbors", result.reviews,
+    { "4-9": { right: 7, wrong: 2 }, retired: { right: 1, wrong: 0 } });
+  check("ignoring a malformed band preserves card history and topic scores", [result.items, result.scores], [items, scores]);
+  check("a legacy save without reviews still loads", normalise({ scores }).reviews, {});
+}
+
 /* ---------- the game layer ---------- */
 
 /* This is the half of the app with the strongest pull towards being wrong in

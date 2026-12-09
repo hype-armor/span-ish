@@ -37,6 +37,8 @@ export function normalise(saved) {
   /* Added later than the rest, so older saves simply have none. */
   const reviews = {};
   for (const [band, raw] of Object.entries(shaped.reviews || {})) {
+    // An invalid tally has no history to recover. Keep the other bands.
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
     reviews[band] = { right: Number(raw.right) || 0, wrong: Number(raw.wrong) || 0 };
   }
   /* The game layer arrived last of all, so every save that predates it — and
