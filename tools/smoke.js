@@ -2062,8 +2062,8 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Mixed Arena accuracy is separate from topic accuracy and review bands. */
-  for (const scenario of ['topic and Arena answers', 'legacy Arena answers only', 'zero Arena answers', 'no Arena score']) {
+  /* Topic, interval, and Arena reports use independent parts of the save. */
+  for (const scenario of ['topic and Arena answers', 'legacy topic answers only', 'empty or unknown bands', 'legacy Arena answers only', 'zero Arena answers', 'fresh scores']) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
@@ -2072,7 +2072,23 @@ async function assertScrolls(page, where) {
       save.scores.gender = { right: 1, total: 2, best: 1 };
       save.reviews.new = { right: 7, wrong: 1 };
     }
-    const hasArena = scenario === 'topic and Arena answers' || scenario === 'legacy Arena answers only';
+    const legacyTopics = scenario === 'legacy topic answers only' || scenario === 'empty or unknown bands';
+    if (legacyTopics) {
+      delete save.reviews;
+      save.scores.rules = { right: 5, total: 6, best: 83 };
+      save.scores.sound = { right: 4, total: 6, best: 67 };
+      save.scores.periphrasis = { right: 0, total: 6, best: 0 };
+    }
+    if (scenario === 'empty or unknown bands') {
+      save.reviews = { new: { right: 0, wrong: 0 }, retired: { right: 7, wrong: 2 } };
+      save.scores.suffix = { right: 0, total: 0 };
+      save.scores.verbs = { total: 4 };
+      save.scores.past = { right: 0, total: -1 };
+      save.scores.subjunctive = { right: 1e308, total: 1e308 };
+      save.scores.gender = { right: 0.5, total: 1 };
+      save.scores.retired = { right: 2, total: 5 };
+    }
+    const hasArena = scenario === 'topic and Arena answers' || scenario === 'legacy Arena answers only' || scenario === 'empty or unknown bands';
     const arenaRight = scenario === 'legacy Arena answers only' ? 0 : 1;
     if (hasArena) save.scores.mixed = { right: arenaRight, total: 12, best: arenaRight };
     if (scenario === 'zero Arena answers') save.scores.mixed = { right: 0, total: 0, best: 0 };
@@ -2084,11 +2100,23 @@ async function assertScrolls(page, where) {
     const arena = tab.locator('.panel').filter({ has: tab.getByText('La Arena · mixed practice', { exact: true }) });
     const topicTable = tab.getByRole('table').filter({ has: tab.getByRole('columnheader', { name: 'Topic', exact: true }) });
     const rows = await topicTable.locator('tbody tr').evaluateAll((nodes) => nodes.map((row) => [...row.cells].map((cell) => cell.textContent)));
-    const expectedRows = save.scores.rules ? [['gender', '2', '50%'], ['rules', '6', '100%']] : [];
+    const expectedRows = legacyTopics
+      ? [['Los Atajos', '6', '0%'], ['El Oído', '6', '67%'], ['Los Cimientos', '6', '83%']]
+      : save.scores.rules ? [['El o La', '2', '50%'], ['Los Cimientos', '6', '100%']] : [];
     if ((await arena.count()) !== Number(hasArena)) fail(`Lab shows the wrong Arena report for ${scenario}`);
     else if (hasArena && await arena.locator('.card-v').textContent() !== `12 answered · ${arenaRight ? 8 : 0}% correct`) fail(`Lab reports incorrect Arena totals for ${scenario}`);
-    else if (JSON.stringify(rows) !== JSON.stringify(expectedRows)) fail(`Lab changed the topic ranking or totals for ${scenario}`);
     else pass(`Lab keeps Arena accuracy separate for ${scenario}`);
+    if (await topicTable.count() !== Number(expectedRows.length > 0) || JSON.stringify(rows) !== JSON.stringify(expectedRows)) {
+      fail(`Lab shows the wrong topic names, order, or totals for ${scenario}: ${JSON.stringify(rows)}`);
+    }
+    else pass(`Lab shows the expected topic rows for ${scenario}`);
+    const hasBands = (save.reviews?.new?.right ?? 0) > 0;
+    const interval = tab.getByRole('columnheader', { name: 'Scheduled interval', exact: true });
+    const empty = tab.getByText(/^Nothing to report yet\./);
+    if (await interval.count() !== Number(hasBands) || await empty.count() !== Number(!hasBands)) fail(`Lab shows the wrong interval state for ${scenario}`);
+    if (legacyTopics && await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== JSON.stringify(save)) {
+      fail('displaying legacy topic scores changes the saved progress');
+    }
     await context.close();
   }
 
