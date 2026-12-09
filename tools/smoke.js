@@ -1529,6 +1529,48 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* An accepted suffix variant is not a misspelling of the combined answer. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    for (const [prompt, typed, verdict, explanation] of [
+      ['-ance / -ence', '-ancia', 'Correct', '-ancia / -encia'],
+      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia'],
+      ['-ance / -ence', 'ENCIA', 'Correct', '-ancia / -encia'],
+      ['-able / -ible', '-ible', 'Correct', '-able / -ible'],
+      ['-ance / -ence', '-ación', 'The answer is -ancia / -encia', '-ancia / -encia'],
+      ['-tion', '-cion', 'Correct — spelled -ción', '-ción'],
+      ['-tion', 'cion', 'Correct — spelled ción', '-ción'],
+      ['-tion', 'cio\u0301n', 'Correct', '-ción'],
+      ['-tion', 'ción!', 'Correct', '-ción'],
+    ]) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+      await tab.evaluate(async (question) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const rules = poolFor('rules', 'plain');
+        const index = rules.findIndex((card) => card.id === `rul:sfx:${question}`);
+        if (index < 0) throw new Error(`missing suffix fixture: ${question}`);
+        // Empty review history gives all cards equal weight in the first draw.
+        Math.random = () => (index + 0.5) / rules.length;
+      }, prompt);
+      await tab.click('.stage-btn[data-mode="plain"]');
+      if (await tab.locator('.mission .prompt').textContent() !== prompt) {
+        fail(`did not draw suffix rule ${prompt}`);
+        continue;
+      }
+      await tab.getByRole('textbox', { name: 'Your answer' }).fill(typed);
+      await tab.getByRole('button', { name: 'Check', exact: true }).click();
+      const actual = await tab.locator('.verdict-text').textContent();
+      const why = await tab.locator('.feedback .why').textContent();
+      if (actual !== verdict || !why.includes(explanation)) fail(`${prompt}, ${typed}: wrong suffix feedback (${actual})`);
+      else pass(`${prompt}, ${typed}: shows ${verdict}`);
+    }
+    await context.close();
+  }
+
   /* Enter commits IME text before it can submit the answer. */
   {
     const context = await browser.newContext();
