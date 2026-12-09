@@ -635,9 +635,11 @@ export const CODEX = {
               <tr key={c.cue}>
                 <td className="key">{c.cue}</td>
                 <td>
-                  <span className={"pill " + (c.side === "pret" ? "pill-acc" : "pill-good")}>
-                    {c.side === "pret" ? "Preterite" : "Imperfect"}
-                  </span>
+                  {c.side === "either" ? "Either tense" : (
+                    <span className={"pill " + (c.side === "pret" ? "pill-acc" : "pill-good")}>
+                      {c.side === "pret" ? "Preterite" : "Imperfect"}
+                    </span>
+                  )}
                 </td>
                 <td className="dim">{c.n}</td>
               </tr>

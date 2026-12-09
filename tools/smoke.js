@@ -1946,6 +1946,12 @@ async function assertScrolls(page, where) {
     if (!note.includes('Iba al mercado todos los sábados.') || !note.includes('Durante tres años, fui al mercado todos los sábados.') ||
         !note.includes('series as finished')) fail('the El Pasado Codex does not distinguish a routine from a finished series');
     else pass('the El Pasado Codex distinguishes a routine from a finished series');
+    const interruption = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'de repente · en ese momento', exact: true }) });
+    const contrast = await interruption.textContent();
+    if (await interruption.getByRole('cell', { name: 'Either tense', exact: true }).count() !== 1 ||
+        !contrast.includes('En ese momento sonó el teléfono.') || !contrast.includes('En ese momento no sabía qué hacer.')) {
+      fail('the El Pasado Codex treats en ese momento as a fixed tense cue or omits its contrasting examples');
+    } else pass('the El Pasado Codex explains both tenses with en ese momento');
 
     await tab.goto(base + '/index.html');
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
