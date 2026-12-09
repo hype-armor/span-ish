@@ -92,9 +92,9 @@ function Triggers() {
 
   return (
     <>
-      <div className="chips" style={{ marginBottom: 14 }}>
+      <div className="chips" role="group" aria-label="Filter triggers by mood" style={{ marginBottom: 14 }}>
         {FILTERS.map(([id, label]) => (
-          <button key={id} className={"chip" + (filter === id ? " on" : "")} onClick={() => setFilter(id)}>
+          <button key={id} className={"chip" + (filter === id ? " on" : "")} aria-pressed={filter === id} onClick={() => setFilter(id)}>
             {label}
           </button>
         ))}
