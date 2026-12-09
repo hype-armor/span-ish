@@ -662,10 +662,16 @@ body {
   /* A dictation card's label is a whole sentence, and on a narrow screen one
      of those wraps to three rows and eats the budget the whole screen has.
      Truncated with the full text on hover and in the title. */
-  /* Also capped as a share of the row, so a narrow window fits two to a line
-     instead of one — five chips one per line is most of the height budget on a
-     280px screen. On a real phone 47% is wider than 24ch, so nothing changes. */
   max-width: min(24ch, 47%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+@media (max-width: 320px) {
+  /* Count chip padding and the gap in the row budget. Otherwise two long
+     chips can wrap even though each appears to be less than half the row. */
+  .result-screen .requeue { padding-inline: 10px; }
+  .result-screen .requeue-l span {
+    box-sizing: border-box; padding-inline: 4px;
+    max-width: min(calc(24ch + 8px), calc((100% - 6px) / 2));
+  }
 }
 
 /* ---------- today ---------- */

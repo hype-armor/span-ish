@@ -1110,6 +1110,50 @@ async function assertScrolls(page, where) {
     await open.waitForTimeout(220);
   }
 
+  /* The seeded Arena run packs several long labels onto a narrow report. */
+  {
+    const context = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      let a = 38;
+      Math.random = () => {
+        a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Arena")) .node');
+    await tab.click('.stage-btn:not([disabled])');
+    for (let i = 0; i < 12; i++) {
+      const firstOption = tab.locator('.opt:not([disabled])').first();
+      if (await firstOption.count()) await firstOption.click();
+      else await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      await tab.getByRole('button', { name: i < 11 ? 'Next' : 'See results', exact: true }).click();
+    }
+    const labels = await tab.locator('.requeue-l span:not(.more)').allTextContents();
+    if (labels.length !== 5 || !labels.includes('Telling apart two words spelled the same') ||
+        !labels.includes('¿A qué hora llega el camión?')) fail('the seeded Arena run does not have its long missed-card labels');
+    await tab.setViewportSize({ width: 280, height: 600 });
+    if (await assertCardFits(tab, 'the seeded Arena results at 280×600')) pass('the seeded Arena results fit at 280×600');
+    const fits = await tab.locator('.mission-body.report').evaluate((body) => {
+      const frame = body.getBoundingClientRect();
+      const panel = body.querySelector('.requeue').getBoundingClientRect();
+      const footer = body.nextElementSibling.getBoundingClientRect();
+      return panel.top >= frame.top - 1 && panel.bottom <= frame.bottom + 1 &&
+        footer.top >= frame.bottom - 1 && footer.bottom <= window.innerHeight + 1;
+    });
+    if (!fits) fail('the seeded missed-card panel or results footer extends beyond its bounds');
+    const button = tab.getByRole('button', { name: 'Run it again', exact: true });
+    await tab.keyboard.press('Tab');
+    if (!await button.evaluate((el) => document.activeElement === el)) fail('the seeded Arena results footer is not keyboard reachable');
+    await assertPageFixed(tab, 'the seeded Arena results');
+    await context.close();
+  }
+
   /* At 200% text size, the definition must scroll without moving Close. */
   for (const [width, inset] of [[320, 0], [280, 47]]) {
     const context = await browser.newContext({ viewport: { width, height: 568 }, reducedMotion: 'reduce' });
