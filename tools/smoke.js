@@ -2258,21 +2258,43 @@ async function assertScrolls(page, where) {
     await tab.waitForSelector('.map-screen .node');
     await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
     await tab.waitForSelector('.region-screen');
+    await tab.click('.stage-btn[data-mode="plain"]');
+    await tab.waitForSelector('.mission.mode-plain');
+    if (await tab.getByRole('meter', { name: 'Mission countdown', exact: true }).count()) fail('untimed Recon exposes a countdown');
+    else pass('untimed Recon has no countdown');
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
     await tab.clock.pauseAt((await tab.evaluate(() => Date.now())) + 1000);
     await tab.click('.stage-btn[data-mode="ambush"]');
     await tab.waitForSelector('.mission.mode-ambush .clock');
-    await tab.clock.runFor(1000);
+    const cdp = await context.newCDPSession(tab);
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.clock' });
+    const checkCountdown = async (seconds) => {
+      const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+      const meter = nodes.find((node) => !node.ignored && node.role?.value === 'meter');
+      const props = Object.fromEntries((meter?.properties ?? []).map(({ name, value }) => [name, value.value]));
+      if (meter?.name?.value !== 'Mission countdown' || meter.value?.value !== seconds ||
+          props.valuemin !== 0 || props.valuemax !== 7 || meter.description?.value !== `${seconds} of 7 seconds remaining` ||
+          props.live || props.focusable) {
+        fail(`the Ambush countdown does not expose ${seconds} of 7 seconds without live updates or a focus stop`);
+      } else pass(`the Ambush countdown exposes ${seconds} of 7 seconds remaining`);
+    };
+    await checkCountdown(7);
+    await tab.clock.runFor(2100);
+    await checkCountdown(5);
     await tab.locator('.prompt-sub .term-link').first().click();
     await tab.waitForSelector('.gloss-card');
     await tab.clock.runFor(8000);
     if (await tab.$('.feedback')) fail('controlled clock expired while glossary was open');
     await tab.keyboard.press('Escape');
+    await checkCountdown(5);
     await tab.clock.runFor(4500);
     if (await tab.$('.feedback')) fail('controlled clock expired before its remaining time');
     else pass('the resumed clock stays open before its deadline');
     await tab.clock.runFor(2000);
     if (!(await tab.$('.feedback'))) fail('controlled clock did not expire after its remaining time');
     else pass('the resumed clock expires after its remaining time');
+    if (await tab.getByRole('meter', { name: 'Mission countdown', exact: true }).count()) fail('an expired card still exposes a countdown');
     await context.close();
   }
 
