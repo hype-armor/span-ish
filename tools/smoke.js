@@ -564,7 +564,11 @@ async function assertScrolls(page, where) {
 
   /* play a mission to the end: answer, advance, repeat */
   await checkFirstMissionBadge(page, false);
-  await page.click(".stage-btn:not([disabled])");
+  const stageList = page.locator('.stage-list');
+  const recon = stageList.getByRole('button', { name: /^Reconocimiento/ });
+  const describedCleared = stageList.getByRole('button', { description: 'Cleared', exact: true });
+  if (await describedCleared.count()) fail('a fresh region describes an unfinished mission as Cleared');
+  await recon.click();
   await page.waitForSelector(".mission", { timeout: 5000 });
   let answered = 0, finished = false;
   for (let i = 0; i < 60; i++) {
@@ -627,6 +631,9 @@ async function assertScrolls(page, where) {
   const openNow = await page.$$eval(".stage-btn", (els) => els.filter((e) => !e.disabled).length);
   if (openNow < 2) fail("clearing the first mission did not open the second");
   else pass("clearing a mission opens the next one");
+  if (await describedCleared.count() !== 1 || await recon.and(describedCleared).count() !== 1) {
+    fail('the region does not describe only the cleared Recon mission as Cleared');
+  } else pass('the region describes only the cleared Recon mission as Cleared');
 
   /* Navigation refreshes the due count without changing the save. */
   for (const goalMet of [false, true]) {

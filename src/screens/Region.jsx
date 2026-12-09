@@ -66,6 +66,7 @@ export function RegionScreen({ region, game, progress, onStage, onCodex, onBack 
             <span className="codex-go" aria-hidden="true">›</span>
           </button>
 
+          <span id="region-stage-cleared" hidden>Cleared</span>
           <div className="stage-list">
             {stages.map((stage, i) => {
               const open = stageOpen(game, region.id, i);
@@ -75,9 +76,9 @@ export function RegionScreen({ region, game, progress, onStage, onCodex, onBack 
                 <button
                   key={stage.id}
                   className="stage-btn"
-                 
                   data-mode={stage.mode}
                   data-done={done}
+                  aria-describedby={done ? "region-stage-cleared" : undefined}
                   disabled={!open}
                   onClick={() => onStage(stage)}
                 >
