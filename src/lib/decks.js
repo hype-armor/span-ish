@@ -318,7 +318,7 @@ function subjunctiveDeck() {
     q: c.s.replace("___", BLANK), sub: "Which form after si?",
     a: c.sub, opts: shuffle([c.sub, c.cond]),
     audio: c.s.replace("___", c.sub),
-    why: `${c.s.replace("___", c.sub)} — ${c.t} Si takes the subjunctive; the conditional belongs in the other half.`,
+    why: `${c.s.replace("___", c.sub)} — ${c.t} In this hypothetical pattern, use the imperfect subjunctive after si and the conditional for the result.`,
   }));
 
   /* Same triggers as above, pulled into the past. The wrong answer is the

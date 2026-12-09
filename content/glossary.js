@@ -50,7 +50,7 @@ window.MX.glossary = [
   },
   {
     term: "conditional",
-    what: "The would form. It is the other half of a si sentence, never the half after si itself.",
+    what: "The would form. In a hypothetical pattern like the example below, the conditional gives the result, not the condition.",
     ex: "Si tuviera dinero, viajaría — if I had money, I would travel.",
   },
   {

@@ -791,14 +791,14 @@ export const CODEX = {
     },
     {
       id: "si",
-      short: "Never si tendría",
-      title: "The one error worth burying",
+      short: "Hypothetical si",
+      title: "If I had money, I would travel",
       Body: () => (
         <>
           <Lede>
-            <em>Si tendría</em> is the mistake this region exists to prevent. Si takes the
-            subjunctive, and the conditional belongs in the other half of the sentence — never the
-            reverse, and never two conditionals.
+            For a hypothetical situation like the one below, use the imperfect subjunctive after
+            <em> si</em> and the conditional for the result. An open condition can use the indicative:
+            <em> Si quieres, te acompaño.</em> If you want, I’ll go with you.
           </Lede>
           <Cards cols={2}>
             <Card className="lift">
@@ -806,14 +806,14 @@ export const CODEX = {
                 <span className="card-k mono">si tuviera dinero, viajaría</span>
                 <span className="pill pill-good">right</span>
               </div>
-              <div className="card-v">If I had money, I would travel. Subjunctive after si, conditional after the comma.</div>
+              <div className="card-v">If I had money, I would travel. <em>Tuviera</em> sets up the hypothetical condition; <em>viajaría</em> gives the result.</div>
             </Card>
             <Card className="lift">
               <div className="row-flex" style={{ justifyContent: "space-between" }}>
                 <span className="card-k mono">si tendría dinero…</span>
-                <span className="pill pill-bad">never</span>
+                <span className="pill pill-bad">wrong here</span>
               </div>
-              <div className="card-v">The conditional cannot follow si. This is the half the drills keep coming back to.</div>
+              <div className="card-v">Use <em>tuviera</em>, not <em>tendría</em>, for this hypothetical condition.</div>
             </Card>
           </Cards>
         </>
