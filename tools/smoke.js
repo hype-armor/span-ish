@@ -346,6 +346,9 @@ async function assertScrolls(page, where) {
   if (chapters.some((t) => !t)) fail("a chapter in the rail has no name");
   else if (chapters.length) pass(`  and they are named: ${chapters.slice(0, 3).join(", ")}…`);
   await assertPageFixed(page, "the codex");
+  await page.getByRole('button', { name: 'Subjunctive recipe', exact: true }).click();
+  if (await page.getByRole('button', { name: 'Play tenga', exact: true }).count() !== 1) fail('Codex audio without a custom label does not name its example');
+  else pass('Codex audio without a custom label names its example');
 
   /* A table longer than the screen has to stay reachable — by scrolling, which
      is what a table wants. Asked on a small phone, because that is where the
@@ -691,6 +694,11 @@ async function assertScrolls(page, where) {
       } else pass("the converter labels a rule-based result as a guess");
       await input.fill("information");
       if (await open.locator(".machine .out").textContent() !== "información") fail("the converter changed its información result");
+    }
+    if (region === "Los Verbos") {
+      await open.getByRole('button', { name: 'The closed set', exact: true }).click();
+      if (await open.getByRole('button', { name: 'Play ser', exact: true }).count() !== 1) fail('Codex audio did not keep the custom name for the ser conjugation');
+      else pass('Codex audio keeps the custom name for the ser conjugation');
     }
     if (region === "El Subjuntivo") {
       await open.getByRole('button', { name: 'Hypothetical si', exact: true }).click();
@@ -1684,8 +1692,28 @@ async function assertScrolls(page, where) {
     else pass('leaving mission results cancels active lesson speech');
 
     await tab.locator('.codex-link').click();
-    await tab.locator('.codex .speak').first().click();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    const names = await tab.locator('.codex .speak').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
+    if (names.length < 2 || names.some((name) => !name || name === 'Play audio') || new Set(names).size !== names.length) {
+      fail('Consonants audio buttons do not have distinct example names');
+    } else pass('Consonants audio buttons have distinct example names');
+    for (const [label, expected] of [['Play h examples', 'hola, hombre, hasta'], ['Play j examples', 'jamón, trabajo, hijo']]) {
+      const example = tab.getByRole('button', { name: label, exact: true });
+      if (await example.count() !== 1) { fail(`Consonants has no unique ${label} button`); continue; }
+      const before = await speech();
+      await example.press('Enter');
+      const after = await speech();
+      if (after.active !== expected || after.requests !== before.requests + 1) fail(`${label} does not request its original audio`);
+      else pass(`${label} requests its original audio`);
+    }
+    await tab.getByRole('button', { name: 'Five vowels', exact: true }).click();
+    const casa = tab.getByRole('button', { name: 'Play casa', exact: true });
+    if (await casa.count() !== 1) fail('Five vowels lost the Play casa name');
+    const beforeCasa = await speech();
+    await casa.click();
     const codex = await speech();
+    if (codex.active !== 'casa' || codex.requests !== beforeCasa.requests + 1) fail('Play casa does not request its original audio');
+    else pass('Play casa keeps its name and requests its original audio');
     await tab.getByRole('button', { name: 'Back to the region', exact: true }).click();
     await ear.click();
     await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();

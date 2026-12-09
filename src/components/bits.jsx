@@ -4,7 +4,7 @@ import { Glossed } from "./Glossary.jsx";
 /* The little ▶ next to a word in a reference table. */
 export function Speak({ text, speak, label }) {
   return (
-    <button className="speak" onClick={() => speak(text)} aria-label={label || "Play audio"}>▶</button>
+    <button className="speak" onClick={() => speak(text)} aria-label={label || `Play ${text}`}>▶</button>
   );
 }
 
