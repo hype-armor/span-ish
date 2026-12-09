@@ -958,6 +958,10 @@ async function assertScrolls(page, where) {
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
+    if (inset) {
+      const cdp = await context.newCDPSession(tab);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: inset, right: inset } });
+    }
     await tab.goto(base + '/index.html');
     await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
     await tab.click('.codex-link');
@@ -968,16 +972,28 @@ async function assertScrolls(page, where) {
     const body = dialog.getByRole('region', { name: 'Definition', exact: true });
     const close = dialog.getByRole('button', { name: 'Close', exact: true });
     await dialog.waitFor();
-    if (inset) {
-      const cdp = await context.newCDPSession(tab);
-      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: inset, right: inset } });
-    }
     if (!await body.count()) fail('the enlarged glossary has no keyboard-scrollable definition');
     else {
-      const fits = (rect) => rect && rect.x >= 0 && rect.y >= inset &&
-        rect.x + rect.width <= width - inset + 1 && rect.y + rect.height <= 569;
-      const closeBefore = await close.boundingBox();
-      if (!fits(await dialog.boundingBox()) || !fits(closeBefore)) fail(`the enlarged glossary extends outside the usable ${width}px viewport`);
+      // A CDP acknowledgement can precede the renderer applying the insets.
+      const padding = Math.max(24, inset);
+      await tab.waitForFunction((expected) => {
+        const { paddingTop, paddingRight } = getComputedStyle(document.querySelector('.gloss-backdrop'));
+        return paddingTop === `${expected}px` && paddingRight === `${expected}px`;
+      }, padding, { timeout: 5000 });
+      const geometry = () => dialog.evaluate((el) => {
+        const { paddingTop, paddingRight } = getComputedStyle(el.parentElement);
+        return {
+          dialog: el.getBoundingClientRect().toJSON(),
+          close: el.querySelector('.gloss-close').getBoundingClientRect().toJSON(),
+          paddingTop, paddingRight,
+        };
+      });
+      const fits = (rect) => rect.left >= 0 && rect.top >= inset &&
+        rect.right <= width - inset + 1 && rect.bottom <= 569;
+      const before = await geometry();
+      if (!fits(before.dialog) || !fits(before.close)) {
+        fail(`the enlarged glossary extends outside the usable ${width}px viewport: ${JSON.stringify(before)}`);
+      }
       const isAtEnd = () => {
         const scroller = document.querySelector('.gloss-body');
         const example = scroller.querySelector('.gloss-ex').getBoundingClientRect();
@@ -989,14 +1005,16 @@ async function assertScrolls(page, where) {
       await tab.keyboard.press('End');
       await tab.waitForFunction(isAtEnd, null, { timeout: 3000 });
       pass('the enlarged glossary example is reachable by keyboard');
-      await body.evaluate((el) => { el.scrollTop = 0; });
+      const reset = await body.evaluate((el) => { el.scrollTop = 0; return el.scrollTop === 0; });
+      if (!reset) fail('the wheel check inherited the keyboard scroll position');
       await body.hover();
       await tab.mouse.wheel(0, 800);
       await tab.waitForFunction(isAtEnd, null, { timeout: 3000 });
       pass('the enlarged glossary example is reachable by mouse wheel');
-      const closeAfter = await close.boundingBox();
-      if (!fits(closeAfter) || !closeBefore || Math.abs(closeAfter.y - closeBefore.y) > 1 ||
-          Math.abs(closeAfter.x - closeBefore.x) > 1) fail('scrolling moves Close out of its fixed position');
+      const after = await geometry();
+      if (!fits(after.close) || Math.abs(after.close.y - before.close.y) > 1 || Math.abs(after.close.x - before.close.x) > 1) {
+        fail(`scrolling moves Close out of its fixed position: ${JSON.stringify({ before, after })}`);
+      }
       await tab.keyboard.press('Shift+Tab');
       if (!await close.evaluate((el) => el === document.activeElement)) fail('Shift+Tab does not return to Close');
     }
