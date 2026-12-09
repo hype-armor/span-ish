@@ -15,6 +15,7 @@ export function ProgressPanel({ progress, persist }) {
   const [armed, setArmed] = useState(false);
   const [replacement, setReplacement] = useState(null);
   const opener = useRef(null);
+  const copyRequest = useRef(0);
   const replaceButton = useRef(null);
   const cancelButton = useRef(null);
 
@@ -36,21 +37,26 @@ export function ProgressPanel({ progress, persist }) {
   }, [replacement]);
 
   const copy = async (event) => {
+    const request = ++copyRequest.current;
     opener.current = event.currentTarget;
     setReplacement(null);
     setArmed(false);
     const dump = JSON.stringify(progress);
     setText(dump);
     setOpen(true);
+    let msg;
     try {
       await navigator.clipboard.writeText(dump);
-      setStatus({ ok: true, msg: "Copied to clipboard." });
+      msg = "Copied to clipboard.";
     } catch {
-      setStatus({ ok: true, msg: "Clipboard blocked — select the text below and copy it manually." });
+      msg = "Clipboard blocked — select the text below and copy it manually.";
     }
+    // Only the current Copy action can update the status.
+    if (request === copyRequest.current) setStatus({ ok: true, msg });
   };
 
   const openPaste = (event) => {
+    copyRequest.current++;
     opener.current = event.currentTarget;
     setReplacement(null);
     setArmed(false);
