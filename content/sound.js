@@ -64,7 +64,7 @@ window.MX.stressRules = [
 
 window.MX.dictation = [
   { w: "jamón", hint: "The j is a rasped h" },
-  { w: "hola", hint: "The h is silent" },
+  { w: "hola", meaning: "a greeting", hint: "The h is silent" },
   { w: "calle", hint: "ll sounds like English y" },
   { w: "año", hint: "That ny sound is ñ — año is 'year', ano is not" },
   { w: "gente", hint: "g before e rasps like j" },
@@ -76,7 +76,7 @@ window.MX.dictation = [
   { w: "llave", hint: "ll to start, and v sounds like b" },
   { w: "ciudad", hint: "c before i is s; it ends in d" },
   { w: "trabajo", hint: "A rasped j before the o" },
-  { w: "vaca", hint: "Sounds like it starts with b, spelled with v" },
+  { w: "vaca", meaning: "a cow", hint: "Sounds like it starts with b, spelled with v" },
   { w: "señor", hint: "ñ, and the stress falls on the last syllable" },
   { w: "guitarra", hint: "Silent u after g, then a trilled rr" }
 ];

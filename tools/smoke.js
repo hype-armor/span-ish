@@ -1599,6 +1599,40 @@ async function assertScrolls(page, where) {
       await first.close();
     }
 
+    for (const [word, meaning, homophone] of [['hola', 'a greeting', 'ola'], ['vaca', 'a cow', 'baca']]) {
+      for (const guess of [word, homophone]) {
+        const first = await context.newPage();
+        await first.setViewportSize({ width: 280, height: 600 });
+        await first.goto(base + '/index.html');
+        await first.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+        await first.evaluate((target) => {
+          const { dictation, sentenceDictation } = window.MX;
+          const index = dictation.findIndex(({ w }) => w === target);
+          if (index < 0) throw new Error(`missing dictation card: ${target}`);
+          // All By Ear cards have equal weight in this fresh save.
+          Math.random = () => (index + 0.5) / (dictation.length + sentenceDictation.length);
+        }, word);
+        await first.click('.stage-btn[data-mode="ear"]');
+        const prompt = first.locator('.mission .prompt-sub');
+        if (await prompt.textContent() !== `Listen, then spell what you hear. Meaning: ${meaning}.`) {
+          fail(`the ${word} dictation does not show only its meaning cue before the answer`);
+        } else if (await assertCardFits(first, `${word} dictation before answering at 280px`)) {
+          pass(`the ${word} dictation shows its meaning cue at 280px`);
+        }
+        await playDictation(first).click();
+        const requests = await first.evaluate(() => window.lessonSpeech);
+        if (requests.length !== 1 || requests[0] !== word) fail(`the ${word} dictation did not request the original word exactly once`);
+        const input = first.locator('.answer-input');
+        await input.fill(guess);
+        await input.press('Enter');
+        await first.locator('.feedback').waitFor();
+        const verdict = guess === word ? 'good' : 'bad';
+        if (!await first.locator(`.verdict-${verdict}`).isVisible()) fail(`the ${word} dictation graded ${guess} incorrectly`);
+        else pass(`the ${word} dictation ${guess === word ? 'accepts' : 'rejects'} ${guess}`);
+        await first.close();
+      }
+    }
+
     const tab = await context.newPage();
     await tab.goto(base + '/index.html', { waitUntil: 'load' });
     await tab.click('.dock-btn[aria-label^="Lab"]');
