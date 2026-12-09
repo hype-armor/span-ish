@@ -336,7 +336,7 @@ export const CODEX = {
               <td className="key" style={{ fontSize: 15 }}>{c.l}</td>
               <td>{c.r}</td>
               <td className="dim">
-                <span className="row-flex">{c.w}<Speak text={c.w} speak={speak} /></span>
+                <span className="row-flex">{c.w}<Speak text={c.w} speak={speak} label={`Play ${c.l} examples`} /></span>
               </td>
             </tr>
           ))}
