@@ -3071,7 +3071,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Codex and Lab share table headers. Both themes need 4.5:1 for normal text. */
+  /* Table headers and mission instructions need 4.5:1 for normal text in both themes. */
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
     await noWebfont(context);
@@ -3087,12 +3087,16 @@ async function assertScrolls(page, where) {
 
     const luminance = (color) => {
       const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
-      if (!rgb) throw new Error(`expected an opaque sRGB table color, got ${color}`);
+      if (!rgb) throw new Error(`expected an opaque sRGB color, got ${color}`);
       const [r, g, b] = rgb.slice(1).map((value) => {
         const channel = Number(value) / 255;
         return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
       });
       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (color, background) => {
+      const a = luminance(color), b = luminance(background);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
     for (const [screen, selector, requiredHeader] of [
       ['Codex', '.codex', 'English'], ['Lab', '.lab-screen', 'Scheduled interval'],
@@ -3107,14 +3111,32 @@ async function assertScrolls(page, where) {
           const { color, backgroundColor } = getComputedStyle(el);
           return [color, backgroundColor];
         }));
-        const worst = Math.min(...colors.map(([color, background]) => {
-          const a = luminance(color), b = luminance(background);
-          return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-        }));
+        const worst = Math.min(...colors.map(([color, background]) => contrast(color, background)));
         const result = `${screen} table headers have ${worst.toFixed(2)}:1 contrast in ${scheme} mode`;
         if (!colors.length || worst < 4.5) fail(`${result}; need at least 4.5:1`);
         else pass(result);
       }
+    }
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const instruction = tab.locator('.mission .prompt-sub').filter({ hasText: /^Type the Spanish word$/ });
+    await instruction.waitFor();
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      const [color, background] = await instruction.evaluate((el) => {
+        for (let layer = el; layer; layer = layer.parentElement) {
+          const { backgroundColor, backgroundImage } = getComputedStyle(layer);
+          if (backgroundImage !== 'none') throw new Error('the instruction has a non-solid background');
+          if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
+        }
+        throw new Error('the instruction has no opaque backing color');
+      });
+      const ratio = contrast(color, background);
+      const result = `mission instructions have ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+      if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+      else pass(result);
     }
     await context.close();
   }
