@@ -531,8 +531,8 @@ export const CODEX = {
           </Lede>
           <Cards cols={3}>
             <Card className="lift">
-              <div className="card-k">one set of endings</div>
-              <div className="card-v">-e, -iste, -o, -imos, -ieron for every verb below, whatever its infinitive ends in.</div>
+              <div className="card-k">the usual endings</div>
+              <div className="card-v">-e, -iste, -o, -imos, -ieron. With a stem ending in j, use -eron instead of -ieron in the third-person plural.</div>
             </Card>
             <Card className="lift">
               <div className="card-k">no written accents</div>
@@ -542,8 +542,8 @@ export const CODEX = {
               </div>
             </Card>
             <Card className="lift">
-              <div className="card-k">only the stem changes</div>
-              <div className="card-v">Learn tuv-, pus-, dij- and the endings come free. That is the whole trick.</div>
+              <div className="card-k">compare the stems</div>
+              <div className="card-v">tuv- → tuvieron, pus- → pusieron, dij- → dijeron.</div>
             </Card>
           </Cards>
         </>

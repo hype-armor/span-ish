@@ -86,7 +86,7 @@ function rulesDeck() {
   }));
 
   const preteriteCards = rulePreterite.map((r) => ({
-    id: "rul:pret:" + r.q, kind: "mc", mod: "rules",
+    id: "rul:pret:" + (r.key ?? r.q), kind: "mc", mod: "rules",
     q: r.q, sub: r.sub, a: r.a, opts: shuffle(r.opts), why: r.why,
   }));
 
