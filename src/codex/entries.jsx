@@ -436,8 +436,9 @@ export const CODEX = {
             <Card className="lift">
               <div className="card-k">yo-go group</div>
               <div className="card-v">
-                Irregular in the yo form only; the rest of the conjugation is regular. tener → tengo,
-                poner → pongo, salir → salgo.
+                When you conjugate these verbs in the present, the yo form ends in -go: tener → tengo,
+                poner → pongo, salir → salgo. Some also change the stem in other present forms:
+                tú tienes, but nosotros tenemos.
               </div>
             </Card>
             <Card className="lift">

@@ -925,6 +925,13 @@ async function assertScrolls(page, where) {
       if (await open.locator(".machine .out").textContent() !== "información") fail("the converter changed its información result");
     }
     if (region === "Los Verbos") {
+      await open.getByRole('button', { name: 'Three groups', exact: true }).click();
+      const yoGo = open.locator('.codex-body .card').filter({ has: open.getByText('yo-go group', { exact: true }) });
+      const note = await yoGo.locator('.card-v').textContent();
+      if (!note.includes('in the present, the yo form ends in -go') || !note.includes('tener → tengo') ||
+          !note.includes('tú tienes') || !note.includes('nosotros tenemos') || /yo form only|rest.*regular/i.test(note)) {
+        fail('the yo-go Codex note does not distinguish the yo ending from other stem changes');
+      } else pass('the yo-go Codex note distinguishes the yo ending from other stem changes');
       await open.getByRole('button', { name: 'The closed set', exact: true }).click();
       if (await open.getByRole('button', { name: 'Play ser', exact: true }).count() !== 1) fail('Codex audio did not keep the custom name for the ser conjugation');
       else pass('Codex audio keeps the custom name for the ser conjugation');
