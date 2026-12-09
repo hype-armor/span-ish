@@ -118,7 +118,7 @@ const FILTERS = [
 function Triggers() {
   const [filter, setFilter] = useState("all");
   const shown = subjunctiveTriggers.filter((t) =>
-    filter === "all" ? true : filter === "sub" ? t.s : !t.s,
+    filter === "all" || t.s === (filter === "sub"),
   );
 
   return (
@@ -136,9 +136,16 @@ function Triggers() {
             <td className="key">{t.p}</td>
             <td className="dim">{t.m}</td>
             <td>
-              <span className={"pill " + (t.s ? "pill-acc" : "pill-good")}>
-                {t.s ? "Subjunctive" : "Indicative"}
-              </span>
+              {t.s === "either" ? (
+                <>
+                  <span className="pill pill-pri">Either mood</span>
+                  <span className="gloss-t">{t.note}</span>
+                </>
+              ) : (
+                <span className={"pill " + (t.s ? "pill-acc" : "pill-good")}>
+                  {t.s ? "Subjunctive" : "Indicative"}
+                </span>
+              )}
             </td>
           </tr>
         ))}
@@ -729,9 +736,8 @@ export const CODEX = {
       Body: () => (
         <>
           <Lede>
-            Textbooks explain the subjunctive as doubt, emotion and unreality — true, and useless
-            mid-sentence. In practice a fixed set of phrases forces it and everything else does not.
-            Treat it as a lookup, and let the underlying logic arrive later.
+            Use this table to see when common phrases take the subjunctive or indicative.
+            Some phrases allow both moods: after <em>después de que</em>, either can describe a past event.
           </Lede>
           <Triggers />
         </>
@@ -743,10 +749,9 @@ export const CODEX = {
       title: "The logic underneath",
       Body: () => (
         <Lede>
-          Once you want it: asserting something real takes the indicative, while wanting, doubting or
-          projecting forward takes the subjunctive. Notice how <em>creo que</em> and <em>no creo que</em> flip
-          on exactly that line — and that a drill's wrong answer is always the other real form, never
-          something you could rule out on sight.
+          When you state what you believe, you typically use the indicative: <em>creo que viene</em>.
+          When you deny that belief, you typically use the subjunctive: <em>no creo que venga</em>.
+          Time clauses work differently: after <em>después de que</em>, either mood can describe a past event.
         </Lede>
       ),
     },
