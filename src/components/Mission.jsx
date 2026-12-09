@@ -357,6 +357,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   const ambush = mode === "ambush" && card.kind === "mc" && card.opts.length === 2;
   const forge = mode === "forge" ? forgeParts(card) : null;
   const multiplier = comboMultiplier(combo);
+  const bossHealth = mode === "boss" ? (100 * hp) / maxHp : 0;
 
   return (
     <div className={"mission mode-" + mode} data-answered={answered}>
@@ -374,7 +375,9 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
 
         {mode === "boss" ? (
           <div className="bossbar">
-            <div className="bosshp"><i style={{ width: (100 * hp) / maxHp + "%" }} /></div>
+            <div className="bosshp" role="meter" aria-label="Boss health" aria-valuemin={0} aria-valuemax={100} aria-valuenow={bossHealth}>
+              <i style={{ width: bossHealth + "%" }} />
+            </div>
             {/* A slot that is always there, so a damage number appearing does
                 not shove the hearts along — and so it cannot land on top of
                 the card counter, which is where it used to go. */}
