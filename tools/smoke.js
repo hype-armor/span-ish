@@ -1529,6 +1529,53 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The article exception depends on stress, not the first letter alone. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async (name) => {
+      await tab.goto(base + '/index.html');
+      await tab.click(`.map-cell:has(.node-label:text-is("${name}")) .node`);
+    };
+    const checkRule = (text, where) => {
+      if (!/singular feminine nouns.*\bstressed a sound/.test(text) ||
+          !text.includes('la alberca (unstressed)') || !text.includes('el agua fría')) {
+        fail(`${where} omits the stress contrast or feminine agreement`);
+      } else pass(`${where} explains the stress contrast and feminine agreement`);
+    };
+    await openRegion('El o La');
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'The exceptions', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play el agua', exact: true }) });
+    checkRule(await row.textContent(), 'the el agua Codex row');
+    for (const [name, mod, prompt, answer] of [
+      ['Los Cimientos', 'rules', 'agua · alma · área', 'el'],
+      ['El o La', 'gender', 'alberca', 'la'],
+    ]) {
+      await openRegion(name);
+      await tab.evaluate(async ({ mod, prompt }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor(mod, 'plain');
+        const index = pool.findIndex((card) => card.q === prompt);
+        if (index < 0) throw new Error(`missing article fixture: ${prompt}`);
+        Math.random = () => (index + 0.5) / pool.length;
+      }, { mod, prompt });
+      await tab.click('.stage-btn[data-mode="plain"]');
+      if (await tab.locator('.mission .prompt').textContent() !== prompt) {
+        fail(`did not draw article fixture ${prompt}`);
+        continue;
+      }
+      await tab.locator('.mission .opt').filter({ hasText: new RegExp(`${answer}$`) }).click();
+      await tab.locator('.verdict').waitFor();
+      if (!await tab.locator('.verdict-good').count()) fail(`${prompt} no longer accepts ${answer}`);
+      else pass(`${prompt} still accepts ${answer}`);
+      if (mod === 'rules') checkRule(await tab.locator('.feedback .why').textContent(), 'the article rule verdict');
+    }
+    await context.close();
+  }
+
   /* An accepted suffix variant is not a misspelling of the combined answer. */
   {
     const context = await browser.newContext();

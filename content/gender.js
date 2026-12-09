@@ -52,7 +52,7 @@ window.MX.genderExceptionTable = [
   ["el día", "el", "Ends in -a but is masculine"],
   ["el mapa · el sofá", "el", "Masculine despite the -a"],
   ["la foto · la moto", "la", "Clipped from fotografía and motocicleta"],
-  ["el agua", "el", "A feminine noun that takes el to avoid the a-a clash — but el agua fría"],
+  ["el agua", "el", "Use el directly before most singular feminine nouns that begin with a stressed a sound. Compare el agua (stressed) with la alberca (unstressed). Agreement stays feminine: el agua fría."],
   ["el problema · el sistema · el tema", "el", "Greek -ma nouns, all masculine"],
   ["la computadora", "la", "Feminine in Mexico; Spain's ordenador is masculine"]
 ];
