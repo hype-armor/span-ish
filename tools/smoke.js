@@ -2062,6 +2062,39 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A malformed review band must not prevent an existing save from loading. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    const id = 'rul:sfx:-tion';
+    save.items[id] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 3, due: 123, last: 100, lapses: 0 };
+    save.scores.rules = { right: 5, total: 6, best: 83 };
+    save.reviews = { new: null, '1-3': { right: 2, wrong: 1 } };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const loaded = await tab.locator('.map-screen').waitFor({ timeout: 5000 }).then(() => true, (error) => {
+      if (error.name !== 'TimeoutError') throw error;
+      return false;
+    });
+    if (!loaded) fail('a null review band prevents the map from loading');
+    else {
+      await tab.click('.dock-btn[aria-label^="Lab"]');
+      const interval = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: '1–3 days', exact: true }) });
+      if (await interval.count() !== 1 || !await interval.getByRole('cell', { name: '3', exact: true }).count()) fail('a null review band hides a valid neighboring interval');
+      await tab.getByRole('button', { name: 'Copy progress', exact: true }).click();
+      const exported = JSON.parse(await tab.getByRole('textbox', { name: 'Progress data' }).inputValue());
+      if (JSON.stringify(exported.reviews) !== JSON.stringify({ '1-3': save.reviews['1-3'] }) ||
+          JSON.stringify(exported.items[id]) !== JSON.stringify(save.items[id]) ||
+          JSON.stringify(exported.scores) !== JSON.stringify(save.scores) ||
+          await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== JSON.stringify(save)) {
+        fail('loading a malformed review band changes valid history or overwrites the stored save');
+      } else pass('a null review band does not block loading or change valid saved history');
+    }
+    await context.close();
+  }
+
   /* Topic, interval, and Arena reports use independent parts of the save. */
   for (const scenario of ['topic and Arena answers', 'legacy topic answers only', 'empty or unknown bands', 'legacy Arena answers only', 'zero Arena answers', 'fresh scores']) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
