@@ -105,7 +105,7 @@ export const MODES = {
   },
   ear: {
     id: "ear", name: "Al Oído", en: "By Ear",
-    note: "Audio only. Spell exactly what you hear.",
+    note: "Listen and type. Accent marks and common sentence punctuation are optional. Use ñ where it belongs.",
   },
   sudden: {
     id: "sudden", name: "Muerte Súbita", en: "Sudden Death",
