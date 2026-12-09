@@ -406,10 +406,12 @@ const srs = load("src/lib/srs.js");
   check("two are", [...g.unlockedRegions(cleared([["rules", 2]]))].includes("suffix"), true);
   check("but only for the region actually behind the next one",
     [...g.unlockedRegions(cleared([["sound", 4]]))], ["rules"]);
-  check("the Arena waits for four regions", [
-    g.unlockedRegions(cleared([["rules", 2], ["suffix", 2], ["sound", 2]])).has("arena"),
-    g.unlockedRegions(cleared([["rules", 2], ["suffix", 2], ["sound", 2], ["verbs", 2]])).has("arena"),
-  ], [false, true]);
+  const beforeArena = g.unlockedRegions(cleared([["rules", 2], ["suffix", 2], ["sound", 2], ["verbs", 1]]));
+  const afterArena = g.unlockedRegions(cleared([["rules", 2], ["suffix", 2], ["sound", 2], ["verbs", 2]]));
+  check("the Arena waits for two clears in each of four regions", [beforeArena.has("arena"), afterArena.has("arena")], [false, true]);
+  check("the Arena opens with El Pasado while La Plática stays locked", [afterArena.has("past"), afterArena.has("connectors")], [true, false]);
+  check("extra clears in three regions do not meet the Arena threshold",
+    g.unlockedRegions(cleared([["rules", 4], ["suffix", 4], ["sound", 4]])).has("arena"), false);
 
   check("a mission's stages open in order", [
     g.stageOpen(g.freshGame(0), "rules", 0),

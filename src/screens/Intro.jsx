@@ -26,10 +26,11 @@ export function IntroScreen({ onStart, onLook }) {
 
             <div className="intro-points">
               <div className="intro-point">
-                <b>Eleven regions, one road.</b>
+                <b>Ten regions and La Arena.</b>
                 <span>
-                  Each is a topic with its own codex to read and four missions to play. The next one
-                  opens once you have cleared two missions in the one before it.
+                  Each region on the route has a codex and four missions. Clear two different
+                  missions in a region to open the next one. To open La Arena, clear two missions
+                  in each of any four regions.
                 </span>
               </div>
               <div className="intro-point">

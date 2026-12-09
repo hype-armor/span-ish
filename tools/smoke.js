@@ -248,6 +248,34 @@ async function assertScrolls(page, where) {
     await page.waitForSelector(".map-screen .node", { timeout: 5000 });
   }
 
+  /* The short intro must explain both routes without hiding Start here. */
+  {
+    const context = await browser.newContext({ viewport: { width: 568, height: 320 } });
+    await noWebfont(context);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const route = tab.locator('.intro-point').first();
+    const copy = await route.innerText();
+    if (!/Clear two different missions in a region to open the next one\./.test(copy) ||
+        !/To open La Arena, clear two missions in each of any four regions\./.test(copy)) {
+      fail('the intro does not distinguish the route from La Arena');
+    } else {
+      await route.scrollIntoViewIfNeeded();
+      const readable = await route.evaluate((el) => {
+        const bounds = el.getBoundingClientRect();
+        const scroll = el.closest('.scroll-box').getBoundingClientRect();
+        return bounds.top >= scroll.top - 1 && bounds.bottom <= scroll.bottom + 1;
+      });
+      if (!readable) fail('the unlock explanation cannot be read in the short intro');
+      else pass('the short intro distinguishes the route from La Arena');
+    }
+    await assertPageFixed(tab, 'the short intro');
+    await tab.getByRole('button', { name: 'Start here', exact: true }).click();
+    await tab.getByRole('heading', { name: 'Los Cimientos', exact: true }).waitFor();
+    pass('Start here remains reachable in the short intro');
+    await context.close();
+  }
+
   /* the decks the app actually loaded */
   const deckCount = await page.evaluate(() => Object.keys(window.MX || {}).length);
   if (deckCount < 20) fail(`only ${deckCount} decks reached the app`); else pass(`${deckCount} decks loaded`);
