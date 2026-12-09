@@ -527,6 +527,8 @@ export function questProgress(game, quest) {
 
 /* ---------- badges ---------- */
 
+const CLEAN_BADGE_MIN_CARDS = 41;
+
 /* Awarded for things that took real work, and never for opening the app. */
 export const BADGES = [
   { id: "first", text: "First mission", of: (s) => s.missions >= 1 },
@@ -538,7 +540,11 @@ export const BADGES = [
   { id: "level10", text: "Level 10", of: (s) => s.level >= 10 },
   { id: "hundred", text: "A hundred items mature", of: (s) => s.mature >= 100 },
   { id: "cartographer", text: "Every region open", of: (s) => s.unlocked >= REGIONS.length },
-  { id: "clean", text: "Nothing overdue", of: (s) => s.met > 40 && s.due === 0 },
+  {
+    id: "clean", text: "Nothing overdue",
+    requirement: `answer at least ${CLEAN_BADGE_MIN_CARDS} different cards in total and finish a mission with no cards due for review.`,
+    of: (s) => s.met >= CLEAN_BADGE_MIN_CARDS && s.due === 0,
+  },
 ];
 
 export function awardBadges(game, snapshot) {

@@ -471,6 +471,10 @@ const srs = load("src/lib/srs.js");
     const first = g.awardBadges(g.freshGame(0), snapshot);
     check("a badge is awarded once", first.won.map((b) => b.id), ["first"]);
     check("and not again", g.awardBadges(first.game, snapshot).won, []);
+    const clean = (met, due) => g.awardBadges(first.game, { ...snapshot, met, due }).won.map((b) => b.id);
+    check("nothing overdue needs at least 41 distinct cards", clean(40, 0), []);
+    check("a due card still blocks the badge at 41 cards", clean(41, 1), []);
+    check("41 cards with none due earns nothing overdue", clean(41, 0), ["clean"]);
   }
 
   /* --- reading a save written by an older version --- */
