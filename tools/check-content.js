@@ -263,7 +263,7 @@ requireUnique("imperfectIrregular", "the verb", (r) => r.v);
 });
 requireFields("aspectCues", ["cue", "side", "n"]);
 requireUnique("aspectCues", "the cue", (r) => r.cue);
-requireOneOf("aspectCues", "side", ["pret", "imp"], (r) => r.side);
+requireOneOf("aspectCues", "side", ["pret", "imp", "either"], (r) => r.side);
 
 requireFields("aspectContrasts", ["id", "cue", "mood", "sents"]);
 requireUnique("aspectContrasts", "the id", (r) => r.id);

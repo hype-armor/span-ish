@@ -35,7 +35,7 @@ window.MX.imperfectIrregular = [
 /* Common tense cues. The context determines which tense fits. */
 window.MX.aspectCues = [
   { cue: "ayer · anoche · la semana pasada", side: "pret", n: "A finished window of time. The event is over and bounded." },
-  { cue: "de repente · en ese momento", side: "pret", n: "Marks the interruption, which is always the preterite." },
+  { cue: "de repente · en ese momento", side: "either", n: "Use the preterite to report an event that happened then: En ese momento sonó el teléfono. Use the imperfect to describe a state already true at that moment: En ese momento no sabía qué hacer." },
   { cue: "dos veces · una vez · tres días", side: "pret", n: "A counted number of times means a countable, finished event." },
   { cue: "siempre · todos los días · cada verano", side: "imp", n: "Use the imperfect to describe a routine: Iba al mercado todos los sábados. Use the preterite to present the series as finished: Durante tres años, fui al mercado todos los sábados." },
   { cue: "mientras", side: "imp", n: "Sets the scene something else happens inside." },
