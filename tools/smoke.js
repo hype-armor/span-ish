@@ -585,6 +585,60 @@ async function assertScrolls(page, where) {
   if (openNow < 2) fail("clearing the first mission did not open the second");
   else pass("clearing a mission opens the next one");
 
+  /* Navigation refreshes the due count without changing the save. */
+  for (const goalMet of [false, true]) {
+    const context = await browser.newContext({ timezoneId: 'UTC' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    const noon = Date.parse('2026-12-08T12:00:00Z');
+    const due = noon + 30 * 60_000;
+    save.items['rul:sfx:-tion'] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 1, due, last: due - 86_400_000, lapses: 0 };
+    save.game.today = { ...save.game.today, key: '2026-12-08', goalMet, due: goalMet ? 99 : 0 };
+    if (!goalMet) save.game.regions = {}; // Exercise the regional shortcut before the Arena opens.
+    await context.addInitScript((value) => {
+      const key = 'mx-pwa:mx:progress';
+      localStorage.setItem(key, value);
+      window.progressWrites = 0;
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, data) {
+        if (name === key) window.progressWrites++;
+        return setItem.call(this, name, data);
+      };
+    }, JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.clock.setFixedTime(noon);
+    await tab.goto(base + '/index.html');
+    const map = tab.getByRole('button', { name: /^Ruta/ });
+    const today = tab.getByRole('button', { name: 'Hoy — Today', exact: true });
+    const node = tab.locator('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    const hud = tab.locator('.hud-chip.due');
+    const pip = today.locator('.dock-pip');
+    const note = tab.locator('.today-screen .goal-note');
+    const shortcut = tab.getByRole('button', { name: /^Take .* due item/ });
+    await node.waitFor();
+    if ((await node.getAttribute('aria-label')).includes(' due')) fail('the map reports the future item as due');
+    await today.click();
+    await note.waitFor();
+    if (await hud.count() || await pip.count() || await shortcut.count() ||
+        (!goalMet && !(await note.textContent()).startsWith('No cards are due.'))) fail('Today or the HUD reports the future item as due');
+    await tab.clock.setFixedTime(due);
+    await map.click();
+    if (!(await node.getAttribute('aria-label')).includes('1 due')) fail('the map misses the item at its due time');
+    await today.click();
+    await note.waitFor();
+    const target = goalMet ? 'La Arena' : 'Los Cimientos';
+    const expectedNote = goalMet ? 'Done.' : '1 card is due.';
+    if (await hud.count() !== 1 || await hud.textContent() !== '1 due' ||
+        await pip.count() !== Number(!goalMet) || (!goalMet && await pip.textContent() !== '1') ||
+        !(await note.textContent()).startsWith(expectedNote) ||
+        await tab.getByRole('button', { name: `Take 1 due item into ${target}`, exact: true }).count() !== 1) {
+      fail(`Today, HUD, or dock due state is wrong after navigating to the ${target} shortcut`);
+    } else pass(`navigation refreshes Today and HUD due state for ${target}`);
+    if (await tab.evaluate(() => window.progressWrites) !== 0) fail('viewing the refreshed due count writes progress');
+    else pass('refreshing the due count does not write progress');
+    await context.close();
+  }
+
   /* Learning cards contribute mastery points before they become mature. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 } });

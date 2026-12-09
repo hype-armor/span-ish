@@ -14,8 +14,7 @@ import { dueCount } from "../lib/srs.js";
  * lessons opened, or cards seen. A streak you can keep by replaying things you
  * already know is a streak that measures attendance, and attendance is not the
  * thing worth protecting. */
-export function TodayScreen({ game, progress, summary, onRegion }) {
-  const now = Date.now();
+export function TodayScreen({ game, progress, summary, now, onRegion }) {
   const day = game.today;
   const streak = streakStatus(game, now);
   const points = masteryPoints(progress.items, ALL_IDS);
