@@ -627,9 +627,10 @@ export const CODEX = {
             The preterite reports an event: it happened, it finished, you can count it. The imperfect
             describes the world the event happened in — what was going on, what used to be true, what
             time it was. Most sentences with both are the same shape: the imperfect sets the scene and
-            the preterite interrupts it. <em>Cocinaba cuando alguien tocó la puerta.</em>
+            the preterite interrupts it. <em>Cocinaba cuando alguien tocó la puerta.</em> These cues
+            suggest a tense, but the context determines the choice.
           </Lede>
-          <Table head={["If you see", "Reach for", "Because"]}>
+          <Table head={["Cue", "Common choice", "Because"]}>
             {aspectCues.map((c) => (
               <tr key={c.cue}>
                 <td className="key">{c.cue}</td>

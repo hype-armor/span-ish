@@ -32,12 +32,12 @@ window.MX.imperfectIrregular = [
   { v: "ver", f: "veía, veías, veía, veíamos, veían", n: "Barely irregular — it just keeps the e of ver." },
 ];
 
-/* Words that decide the choice before you have thought about it. */
+/* Common tense cues. The context determines which tense fits. */
 window.MX.aspectCues = [
   { cue: "ayer · anoche · la semana pasada", side: "pret", n: "A finished window of time. The event is over and bounded." },
   { cue: "de repente · en ese momento", side: "pret", n: "Marks the interruption, which is always the preterite." },
   { cue: "dos veces · una vez · tres días", side: "pret", n: "A counted number of times means a countable, finished event." },
-  { cue: "siempre · todos los días · cada verano", side: "imp", n: "A habit has no single end, so it never takes the preterite." },
+  { cue: "siempre · todos los días · cada verano", side: "imp", n: "Use the imperfect to describe a routine: Iba al mercado todos los sábados. Use the preterite to present the series as finished: Durante tres años, fui al mercado todos los sábados." },
   { cue: "mientras", side: "imp", n: "Sets the scene something else happens inside." },
   { cue: "cuando era niño · de joven", side: "imp", n: "Describes a stretch of life rather than an event in it." },
   { cue: "generalmente · normalmente", side: "imp", n: "Explicitly says this was the usual state of affairs." },
@@ -137,10 +137,10 @@ window.MX.ruleImperfect = [
   },
   {
     q: "A habit: every day, always, as a child",
-    sub: "Preterite or imperfect?",
+    sub: "Which tense describes it as a routine, without focusing on its end?",
     a: "Imperfect",
     opts: ["Imperfect", "Preterite"],
-    why: "A habit has no single end to report, so there is nothing for the preterite to bound.",
+    why: "The imperfect describes the routine here. The preterite can present repeated actions as one finished series.",
   },
   {
     q: "One finished event: yesterday, twice, at eight",
