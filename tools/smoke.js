@@ -1520,6 +1520,31 @@ async function assertScrolls(page, where) {
         window.lessonCancels++;
       };
     }, UNLOCKED);
+
+    const playDictation = (page) => page.getByRole('button', { name: 'Play dictation', exact: true });
+    for (const [kind, roll, expected] of [
+      ['word', 0, 'jamón'],
+      ['sentence', 0.999999, 'Nos vemos el jueves en la esquina.'],
+    ]) {
+      const first = await context.newPage();
+      await first.goto(base + '/index.html');
+      await first.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+      // With no history, a low or high roll picks the first word or last sentence.
+      await first.evaluate((value) => { Math.random = () => value; }, roll);
+      await first.click('.stage-btn[data-mode="ear"]');
+      await first.locator('.mission .listen').waitFor();
+      const play = playDictation(first);
+      if (!await play.count()) fail(`the first dictation ${kind} does not expose a Play dictation button`);
+      else {
+        if (await first.evaluate(() => window.lessonSpeech.length)) fail(`the first dictation ${kind} played automatically`);
+        await play.click();
+        const requests = await first.evaluate(() => window.lessonSpeech);
+        if (requests.length !== 1 || requests[0] !== expected) fail(`Play dictation did not request the first ${kind}: ${requests.join(' | ')}`);
+        else pass(`Play dictation requests the first ${kind} on demand`);
+      }
+      await first.close();
+    }
+
     const tab = await context.newPage();
     await tab.goto(base + '/index.html', { waitUntil: 'load' });
     await tab.click('.dock-btn[aria-label^="Lab"]');
@@ -1536,7 +1561,7 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'Next', exact: true }).click();
     await tab.waitForFunction((count) => window.lessonSpeech.length > count, before);
     pass('dictation still requests lesson audio with game sounds off');
-    const play = tab.getByRole('button', { name: 'Play the word again', exact: true });
+    const play = playDictation(tab);
     const speech = () => tab.evaluate(() => ({ active: window.activeLessonSpeech, requests: window.lessonSpeech.length, cancels: window.lessonCancels }));
     const beforeReplay = await speech();
     await play.click();
