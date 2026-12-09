@@ -467,6 +467,52 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Today explains the Nothing overdue requirement on both sides of the cutoff. */
+  for (const seen of [40, 41]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.evaluate(({ baseline, prior }) => {
+      const save = JSON.parse(baseline);
+      const ids = [
+        ...window.MX.dictation.map(({ w }) => 'dic:' + w),
+        ...window.MX.sentenceDictation.map(({ s }) => 'dics:' + s),
+        ...window.MX.vowels.map(({ l }) => 'vow:' + l),
+      ];
+      const now = Date.now();
+      for (const id of ids.slice(0, prior)) {
+        save.items[id] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 1, due: now + 86_400_000, last: now, lapses: 0 };
+      }
+      localStorage.setItem('mx-pwa:mx:progress', JSON.stringify(save));
+    }, { baseline: UNLOCKED, prior: seen - 6 });
+    await tab.addInitScript(() => { Math.random = () => 0; });
+    await tab.reload();
+    await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
+    await tab.click('.stage-btn[data-mode="plain"]');
+    for (let i = 0; i < 6; i++) {
+      const noun = await tab.locator('.mission .prompt').textContent();
+      const article = await tab.evaluate((word) => window.MX.genderNouns.find(([noun]) => noun === word)?.[1], noun);
+      if (!article) throw new Error(`unexpected badge test card: ${noun}`);
+      await tab.locator('.mission .opt').filter({ hasText: new RegExp(`${article}$`) }).click();
+      await tab.locator('.verdict-good').waitFor();
+      await tab.getByRole('button', { name: i === 5 ? 'See results' : 'Next', exact: true }).click();
+    }
+    await tab.getByRole('button', { name: 'Back to El o La', exact: true }).click();
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    const badge = tab.locator('.today-screen .badge').filter({ hasText: 'Nothing overdue' });
+    const requirement = tab.getByText('To earn Nothing overdue, answer at least 41 different cards in total and finish a mission with no cards due for review.', { exact: true });
+    const count = await tab.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).items).length);
+    const dueNote = await tab.locator('.today-screen .goal-note').textContent();
+    if (count !== seen || !dueNote.includes('No cards are due.')) fail(`Nothing overdue fixture did not reach ${seen} cards with none due`);
+    else if (await badge.getAttribute('data-on') !== String(seen === 41)) fail(`Nothing overdue has the wrong award state at ${seen} cards`);
+    else pass(`Nothing overdue has the expected award state at ${seen} cards`);
+    if (!await requirement.isVisible()) fail(`Today hides the Nothing overdue requirement at ${seen} cards`);
+    else if (await requirement.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) fail('the Nothing overdue requirement overflows at 280px');
+    else pass(`Today explains the Nothing overdue requirement at ${seen} cards`);
+    await context.close();
+  }
+
   /* Only a one-day miss with a banked grace day needs the grace-day notice. */
   for (const [last, freezes, explanation] of [
     ['2026-12-07', 1, 'Not cleared yet today.'],

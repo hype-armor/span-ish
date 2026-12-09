@@ -732,6 +732,7 @@ body {
   background: var(--line-soft); color: var(--faint);
 }
 .badge[data-on="true"] { background: var(--accent-tint); color: var(--accent); font-weight: 700; }
+.badge-note { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin: 8px 0 0; }
 .spaced { margin-top: 18px; }
 
 /* ---------- the lab ---------- */

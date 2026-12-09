@@ -134,6 +134,10 @@ export function TodayScreen({ game, progress, summary, onRegion }) {
             ))}
           </div>
 
+          {BADGES.filter((b) => b.requirement).map((b) => (
+            <p className="badge-note" key={b.id}>To earn <b>{b.text}</b>, {b.requirement}</p>
+          ))}
+
           {target && target.due > 0 && (
             <button className="btn wide spaced" onClick={() => onRegion(target.region.id)}>
               Take {target.due} due item{target.due === 1 ? "" : "s"} into {target.region.name}
