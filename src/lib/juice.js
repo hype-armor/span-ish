@@ -122,6 +122,7 @@ export function burst(canvas, { x, y, count = 46, hue = 214, still = false }) {
   canvas.width = w * dpr;
   canvas.height = h * dpr;
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const clear = () => g.clearRect(0, 0, w, h);
 
   const bits = Array.from({ length: count }, (_, i) => {
     const angle = (i / count) * TAU + Math.random() * 0.4;
@@ -140,7 +141,7 @@ export function burst(canvas, { x, y, count = 46, hue = 214, still = false }) {
   /* With motion turned down the burst still happens — it just does not move.
      A single fading ring reads as "something good" without animating. */
   if (still) {
-    g.clearRect(0, 0, w, h);
+    clear();
     for (const b of bits) {
       g.globalAlpha = 0.5;
       g.fillStyle = `hsl(${b.hue} 70% 55%)`;
@@ -148,13 +149,16 @@ export function burst(canvas, { x, y, count = 46, hue = 214, still = false }) {
       g.arc(x + b.vx * 9, y + b.vy * 9, b.size, 0, TAU);
       g.fill();
     }
-    setTimeout(() => g.clearRect(0, 0, w, h), 420);
-    return;
+    const timer = setTimeout(clear, 420);
+    return () => {
+      clearTimeout(timer);
+      clear();
+    };
   }
 
   let raf = 0;
   const step = () => {
-    g.clearRect(0, 0, w, h);
+    clear();
     let alive = false;
     for (const b of bits) {
       if (b.life <= 0) continue;
@@ -176,8 +180,11 @@ export function burst(canvas, { x, y, count = 46, hue = 214, still = false }) {
       g.fill();
     }
     if (alive) raf = requestAnimationFrame(step);
-    else g.clearRect(0, 0, w, h);
+    else clear();
   };
   raf = requestAnimationFrame(step);
-  return () => cancelAnimationFrame(raf);
+  return () => {
+    cancelAnimationFrame(raf);
+    clear();
+  };
 }

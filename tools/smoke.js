@@ -1110,6 +1110,64 @@ async function assertScrolls(page, where) {
     await open.waitForTimeout(220);
   }
 
+  /* Paint the burst before leaving; cleanup must remove that last frame. */
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      Math.random = () => 0;
+      window.confettiClears = 0;
+      const clearRect = CanvasRenderingContext2D.prototype.clearRect;
+      CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+        if (this.canvas.classList.contains('fx')) window.confettiClears++;
+        return clearRect.apply(this, args);
+      };
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.clock.install();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    const stage = tab.locator('.stage-btn[data-mode="plain"]');
+    const size = Number(await stage.locator('.stage-size').textContent());
+    const burstVisible = () => tab.locator('canvas.fx').evaluate((el) => {
+      const data = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+      for (let i = 3; i < data.length; i += 4) if (data[i]) return true;
+      return false;
+    });
+    const finish = async () => {
+      for (let i = 0; i < size; i++) {
+        const first = tab.locator('.opt:not([disabled])').first();
+        if (await first.count()) await first.click();
+        else await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+        await tab.getByRole('button', { name: i + 1 === size ? 'See results' : 'Next', exact: true }).click();
+      }
+      await tab.locator('.result').waitFor();
+      await tab.clock.runFor(48);
+      if (!await burstVisible()) fail(`the ${reducedMotion} results fixture did not paint confetti`);
+    };
+    await tab.clock.pauseAt((await tab.evaluate(() => Date.now())) + 1000);
+    await stage.click();
+    await finish();
+    await tab.clock.runFor(1800);
+    if (await burstVisible()) fail(`the ${reducedMotion} confetti does not clear at natural completion`);
+    else pass(`the ${reducedMotion} confetti clears at natural completion`);
+    await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
+    await finish();
+    await tab.getByRole('button', { name: 'Back to Los Cimientos', exact: true }).click();
+    await tab.locator('.region-screen').waitFor();
+    if (await burstVisible()) fail(`leaving results leaves ${reducedMotion} confetti on the region screen`);
+    else pass(`leaving results clears ${reducedMotion} confetti`);
+    const clearsOnExit = await tab.evaluate(() => window.confettiClears);
+    await tab.getByRole('button', { name: /^Ruta/ }).click();
+    await tab.locator('.map-screen').waitFor();
+    await tab.clock.runFor(500);
+    if (await burstVisible()) fail(`the ${reducedMotion} confetti remains on the map`);
+    if (await tab.evaluate(() => window.confettiClears) !== clearsOnExit) fail(`the ${reducedMotion} confetti still updates the canvas after exit`);
+    else pass(`the ${reducedMotion} confetti stops writing to the canvas after exit`);
+    await context.close();
+  }
+
   /* The seeded Arena run packs several long labels onto a narrow report. */
   {
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' });
