@@ -1406,6 +1406,65 @@ async function assertScrolls(page, where) {
     await scoreContext.close();
   }
 
+  /* Browser shortcut modifiers must not select a multiple-choice answer. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openCard = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
+      await tab.click('.stage-btn[data-mode="plain"]');
+      await tab.locator('.opt').first().waitFor();
+    };
+    const answered = () => tab.locator('.opt:disabled').count();
+    await openCard();
+    await tab.evaluate(() => {
+      window.addEventListener('keydown', (event) => {
+        if (event.key !== '1') return;
+        window.missionDigit = { ctrl: event.ctrlKey, canceled: event.defaultPrevented };
+      });
+    });
+    await tab.keyboard.press('Control+1');
+    const ctrl = await tab.evaluate(() => window.missionDigit);
+    if (!ctrl?.ctrl || ctrl.canceled || await answered()) fail('Control+1 is not delivered uncanceled without grading');
+    else pass('Control+1 is delivered uncanceled without grading');
+    for (const modifier of ['metaKey', 'altKey']) {
+      if (await answered()) await openCard();
+      const uncanceled = await tab.evaluate((key) => document.activeElement.dispatchEvent(
+        new KeyboardEvent('keydown', { key: '1', [key]: true, bubbles: true, cancelable: true }),
+      ), modifier);
+      if (!uncanceled || await answered()) fail(`${modifier} with a digit is canceled or grades the card`);
+      else pass(`${modifier} with a digit is not canceled and does not grade the card`);
+    }
+    if (await answered()) await openCard();
+    await tab.evaluate(() => {
+      document.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+      document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: '1', bubbles: true, cancelable: true }));
+    });
+    if (await answered()) {
+      fail('a digit already canceled by another listener grades the card');
+      await openCard();
+    } else pass('a digit already canceled by another listener does not grade the card');
+    const firstWasChosen = async () => {
+      await tab.locator('.verdict').waitFor();
+      const state = await tab.locator('.opt').first().getAttribute('data-s');
+      return state === 'wrong' || (state === 'right' && await tab.locator('.verdict-good').count() === 1);
+    };
+    await tab.keyboard.press('1');
+    if (!await firstWasChosen()) fail('plain 1 does not select the first choice');
+    else pass('plain 1 still selects the first choice');
+    await openCard();
+    // Simulate a layout on which Shift produces the digit rather than punctuation.
+    await tab.evaluate(() => document.activeElement.dispatchEvent(
+      new KeyboardEvent('keydown', { key: '1', shiftKey: true, bubbles: true, cancelable: true }),
+    ));
+    if (!await firstWasChosen()) fail('a layout that uses Shift for digits loses the answer shortcut');
+    else pass('a layout that uses Shift for digits keeps the answer shortcut');
+    await context.close();
+  }
+
   /* Enter commits IME text before it can submit the answer. */
   {
     const context = await browser.newContext();
