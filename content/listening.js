@@ -64,7 +64,7 @@ window.MX.sentenceDictation = [
   {
     s: "Ahorita regreso, espérame tantito.",
     t: "I'll be right back, wait for me a moment.",
-    hint: "Silent h, trilled rr, and two diminutives doing the softening",
+    hint: "Silent h; a trill spelled with one r at the start of regreso; two diminutives that soften the request",
   },
   {
     s: "¿Cuánto cuesta el kilo de jitomate?",

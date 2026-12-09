@@ -2838,6 +2838,37 @@ async function assertScrolls(page, where) {
       }
     }
 
+    const regreso = 'Ahorita regreso, espérame tantito.';
+    for (const guess of [regreso, regreso.replace('regreso', 'rregreso')]) {
+      const first = await context.newPage();
+      await first.setViewportSize({ width: 280, height: 600 });
+      await first.goto(base + '/index.html');
+      await first.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+      await first.evaluate((target) => {
+        const { dictation, sentenceDictation } = window.MX;
+        const index = sentenceDictation.findIndex(({ s }) => s === target);
+        if (index < 0) throw new Error(`missing sentence dictation card: ${target}`);
+        Math.random = () => (dictation.length + index + 0.5) / (dictation.length + sentenceDictation.length);
+      }, regreso);
+      await first.click('.stage-btn[data-mode="ear"]');
+      await playDictation(first).click();
+      const requests = await first.evaluate(() => window.lessonSpeech);
+      if (requests.length !== 1 || requests[0] !== regreso) fail('the regreso dictation did not request the original sentence');
+      const input = first.locator('.answer-input');
+      await input.fill(guess);
+      await input.press('Enter');
+      const feedback = first.locator('.feedback');
+      await feedback.waitFor();
+      const verdict = guess === regreso ? 'good' : 'bad';
+      if (!await feedback.locator(`.verdict-${verdict}`).isVisible() ||
+          !/a trill spelled with one r at the start of regreso\b/i.test(await feedback.locator('.why').textContent())) {
+        fail(`the regreso dictation does not grade or explain ${guess} correctly`);
+      } else {
+        pass(`the regreso dictation ${verdict === 'good' ? 'accepts regreso' : 'rejects rregreso'} and explains the initial r`);
+      }
+      await first.close();
+    }
+
     const tab = await context.newPage();
     await tab.goto(base + '/index.html', { waitUntil: 'load' });
     await tab.click('.dock-btn[aria-label^="Lab"]');
