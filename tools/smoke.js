@@ -1835,6 +1835,47 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Both La Plática cards can offer “wow”; their cues must appear before grading. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    for (const [phrase, cue, answer, other] of [
+      ['órale', 'You rally friends to head out together.', "wow, alright, let's go", 'geez, wow'],
+      ['híjole', 'You wince at a friend’s bad news.', 'geez, wow', "wow, alright, let's go"],
+    ]) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("La Plática")) .node');
+      await tab.evaluate(async (phrase) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('connectors', 'plain');
+        const index = pool.findIndex((card) => card.id === 'con:' + phrase);
+        if (index < 0) throw new Error(`missing connector card ID: ${phrase}`);
+        Math.random = () => (index + 0.5) / pool.length;
+      }, phrase);
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      await mission.waitFor();
+      const choice = mission.locator('.opt').filter({ hasText: answer });
+      if (await mission.locator('.prompt').textContent() !== phrase ||
+          await mission.locator('.prompt-sub').textContent() !== cue ||
+          await mission.locator('.opt').filter({ hasText: other }).count() !== 1 || await choice.count() !== 1) {
+        fail(`${phrase} is missing its pre-answer context or one of the overlapping choices`);
+        continue;
+      }
+      const cardsFit = await mission.locator('.prompt-sub, .opt').evaluateAll((elements) => elements.length === 5 && elements.every((element) => {
+        const { top, right, bottom, left } = element.getBoundingClientRect();
+        return top >= 0 && left >= 0 && right <= innerWidth && bottom <= innerHeight;
+      }));
+      if (!cardsFit) fail(`${phrase} clips its cue or choices at 320×568`);
+      await choice.click();
+      if (!await mission.locator('.verdict-good').count()) fail(`${phrase} no longer accepts ${answer}`);
+      else pass(`${phrase} shows a distinct cue before grading the overlapping glosses`);
+    }
+    await context.close();
+  }
+
   /* An accepted suffix variant is not a misspelling of the combined answer. */
   {
     const context = await browser.newContext();

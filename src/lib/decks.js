@@ -362,7 +362,7 @@ function connectorsDeck() {
   const all = content.connectors;
   return all.map((c) => ({
     id: "con:" + c.p, kind: "mc", mod: "connectors",
-    q: c.p, sub: "What does it mean?", a: c.m,
+    q: c.p, sub: c.cue ?? "What does it mean?", a: c.m,
     opts: shuffle([c.m, ...distractors(c, all, (o) => o.p, (o) => o.m, 3)]),
     audio: c.p, why: c.u,
   }));

@@ -32,6 +32,7 @@ window.MX.connectors = [
   },
   {
     p: "órale",
+    cue: "You rally friends to head out together.",
     m: "wow, alright, let's go",
     u: "Agreement, surprise or encouragement, depending on tone.",
     conf: ["ándale", "híjole"]
@@ -81,6 +82,7 @@ window.MX.connectors = [
   },
   {
     p: "híjole",
+    cue: "You wince at a friend’s bad news.",
     m: "geez, wow",
     u: "Reaction to bad or surprising news. Always safe.",
     conf: ["órale", "¿a poco?"]
