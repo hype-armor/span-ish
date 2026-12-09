@@ -126,11 +126,15 @@ export function TodayScreen({ game, progress, summary, now, onRegion }) {
 
           <h3 className="section-h">Badges</h3>
           <div className="badges">
-            {BADGES.map((b) => (
-              <span key={b.id} className="badge" data-on={held.has(b.id)}>
-                <b aria-hidden="true">{held.has(b.id) ? "🏅" : "◦"}</b> {b.text}
-              </span>
-            ))}
+            {BADGES.map((b) => {
+              const earned = held.has(b.id);
+              return (
+                <span key={b.id} className="badge" data-on={earned}>
+                  <b aria-hidden="true">{earned ? "🏅" : "◦"}</b> {b.text}
+                  <span className="badge-status">{earned ? ", earned" : ", not yet earned"}</span>
+                </span>
+              );
+            })}
           </div>
 
           {BADGES.filter((b) => b.requirement).map((b) => (
