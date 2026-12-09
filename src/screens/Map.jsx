@@ -82,11 +82,13 @@ export function MapScreen({ game, progress, onRegion }) {
                 >
                   <svg className="node-ring" viewBox="0 0 36 36" aria-hidden="true">
                     <circle className="node-track" cx="18" cy="18" r={RADIUS} />
+                    {/* A round cap paints a dot even on a dash of length zero. */}
                     <circle
                       className="node-fill"
                       cx="18"
                       cy="18"
                       r={RADIUS}
+                      visibility={percent === 0 ? "hidden" : undefined}
                       strokeDasharray={`${percent} 100`}
                     />
                   </svg>
