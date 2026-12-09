@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from "../react.js";
+import React, { useState, useRef, useEffect, useLayoutEffect } from "../react.js";
 import { Scroll } from "../components/Scroll.jsx";
 import { entriesFor } from "../codex/entries.jsx";
 
@@ -14,6 +14,14 @@ export function CodexScreen({ region, speak, onExit }) {
   const [at, setAt] = useState(0);
   const entry = entries[at];
   const rail = useRef(null);
+  const heading = useRef(null);
+  const focusChapter = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!focusChapter.current) return;
+    focusChapter.current = false;
+    heading.current?.focus({ preventScroll: true });
+  }, [at]);
 
   /* Keep the chapter you are on in view. With names rather than dots the rail
      is wider than a phone, so the one that matters can be off the edge. */
@@ -26,7 +34,13 @@ export function CodexScreen({ region, speak, onExit }) {
 
   if (!entry) return null;
   const Body = entry.Body;
-  const step = (delta) => setAt((i) => Math.max(0, Math.min(entries.length - 1, i + delta)));
+  const step = (delta, button) => {
+    const next = Math.max(0, Math.min(entries.length - 1, at + delta));
+    if (next === at) return;
+    // When the focused button becomes disabled, focus the new chapter title.
+    focusChapter.current = button === document.activeElement && (next === 0 || next === entries.length - 1);
+    setAt(next);
+  };
 
   return (
     <div className="screen codex">
@@ -34,7 +48,7 @@ export function CodexScreen({ region, speak, onExit }) {
         <button className="icon-btn small" onClick={onExit} aria-label="Back to the region">‹</button>
         <div className="screen-title">
           <span className="screen-eyebrow">{region.name} · codex</span>
-          <h2>{entry.title}</h2>
+          <h2 ref={heading} tabIndex={-1}>{entry.title}</h2>
         </div>
         <span className="entry-count" aria-hidden="true">{at + 1}/{entries.length}</span>
       </header>
@@ -67,9 +81,9 @@ export function CodexScreen({ region, speak, onExit }) {
             ))}
           </nav>
           <footer className="screen-foot">
-            <button className="btn ghost" onClick={() => step(-1)} disabled={at === 0}>‹ Back</button>
+            <button className="btn ghost" onClick={(e) => step(-1, e.currentTarget)} disabled={at === 0}>‹ Back</button>
             <span className="entry-of">{at + 1} of {entries.length}</span>
-            <button className="btn" onClick={() => step(1)} disabled={at === entries.length - 1}>
+            <button className="btn" onClick={(e) => step(1, e.currentTarget)} disabled={at === entries.length - 1}>
               Next ›
             </button>
           </footer>

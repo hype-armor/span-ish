@@ -319,6 +319,35 @@ async function assertScrolls(page, where) {
   }
   await page.setViewportSize({ width: 1000, height: 1200 });
 
+  /* A two-chapter Codex reaches a boundary in one step. Do not take focus
+     when a footer control activates without holding it. */
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
+    await tab.click('.codex-link');
+    const rail = tab.locator('.rail-chip');
+    const footer = tab.locator('.codex .screen-foot');
+    const next = footer.getByRole('button', { name: 'Next ›', exact: true });
+    const back = footer.getByRole('button', { name: '‹ Back', exact: true });
+    const heading = tab.locator('.codex .screen-title h2');
+    await rail.first().focus();
+    if (await rail.count() !== 2) fail('the two-chapter Codex fixture does not have two chapters');
+    await next.evaluate((el) => el.click());
+    if (!await next.isDisabled() || !await rail.first().evaluate((el) => document.activeElement === el)) {
+      fail('an unfocused Codex footer activation steals focus or does not reach the boundary');
+    } else pass('an unfocused Codex footer activation keeps focus on the rail');
+    await back.focus();
+    await tab.keyboard.press('Space');
+    if (!await back.isDisabled() || !await heading.evaluate((el) => document.activeElement === el)) {
+      fail('Space does not focus the new title at the two-chapter boundary');
+    } else pass('Space focuses the new title at the two-chapter boundary');
+    await context.close();
+  }
+
   /* The ring should paint only progress that the node reports as nonzero. */
   for (const hasMastery of [false, true]) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
@@ -414,6 +443,41 @@ async function assertScrolls(page, where) {
   if (chapters.some((t) => !t)) fail("a chapter in the rail has no name");
   else if (chapters.length) pass(`  and they are named: ${chapters.slice(0, 3).join(", ")}…`);
   await assertPageFixed(page, "the codex");
+  if (chapters.length > 2) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const heading = page.locator('.codex .screen-title h2');
+    const focused = (locator) => locator.evaluate((el) => document.activeElement === el);
+    for (const [name, delta] of [['Next ›', 1], ['‹ Back', -1]]) {
+      const footer = page.locator('.codex .screen-foot');
+      const button = footer.getByRole('button', { name, exact: true });
+      const end = delta > 0 ? chapters.length - 1 : 0;
+      await button.focus();
+      for (let i = end === 0 ? chapters.length - 2 : 1; ; i += delta) {
+        await page.keyboard.press('Enter');
+        const title = await page.locator('.rail-chip').nth(i).getAttribute('title');
+        const current = await page.locator('.rail-chip[aria-current="true"]').getAttribute('title');
+        if (current !== title || await heading.textContent() !== title) {
+          fail(`Codex ${name} did not open chapter ${i + 1}`);
+          break;
+        }
+        if (i === end) {
+          if (!await button.isDisabled() || !await focused(heading)) fail(`Codex ${name} does not focus the new chapter title at the boundary`);
+          else pass(`Codex ${name} focuses the new chapter title at the boundary`);
+          break;
+        }
+        if (!await focused(button)) {
+          fail(`Codex ${name} loses focus before the boundary`);
+          break;
+        }
+      }
+    }
+    const lastChip = page.locator('.rail-chip').last();
+    await lastChip.focus();
+    await page.keyboard.press('Enter');
+    if (!await focused(lastChip) || await lastChip.getAttribute('aria-current') !== 'true') fail('direct Codex navigation moves focus off the chapter chip');
+    else pass('direct Codex navigation keeps focus on the chapter chip');
+    await page.setViewportSize({ width: 1000, height: 1200 });
+  }
   await page.getByRole('button', { name: 'Subjunctive recipe', exact: true }).click();
   if (await page.getByRole('button', { name: 'Play tenga', exact: true }).count() !== 1) fail('Codex audio without a custom label does not name its example');
   else pass('Codex audio without a custom label names its example');
