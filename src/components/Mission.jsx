@@ -397,7 +397,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                 <button
                   className={"speak speak-xl" + (answered ? "" : " pulsing")}
                   onClick={() => speak(card.audio)}
-                  aria-label="Play the word again"
+                  aria-label="Play dictation"
                 >▶</button>
                 {!VOICE && (
                   <p className="no-voice">
