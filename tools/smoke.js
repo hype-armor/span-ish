@@ -1368,30 +1368,38 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Retired cards must not crowd current cards out of the diagnostics list. */
+  /* Lab labels shared suffix history by rule and excludes retired cards. */
   {
     const context = await browser.newContext();
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.reviews.new = { right: 1, wrong: 3 };
     const retired = Array.from({ length: 12 }, (_, i) => `retired:diagnostics:${i}`);
-    for (const id of [...retired, "rul:sfx:-tion"]) {
+    for (const id of [...retired, "sfx:-tion", "rul:sfx:-tion"]) {
       save.items[id] = { right: 1, wrong: 8, streak: 0, ease: 2.4, interval: 1, due: 1, last: 1, lapses: id.startsWith("retired:") ? 8 : 3 };
     }
     await context.addInitScript((value) => localStorage.setItem("mx-pwa:mx:progress", value), JSON.stringify(save));
     const tab = await context.newPage();
     await tab.goto(base + "/index.html");
-    await tab.click('.dock-btn[aria-label^="Lab"]');
-    await tab.getByText("Cards you keep missing", { exact: true }).waitFor();
-    const entries = await tab.locator(".requeue-l span").allTextContents();
-    if (entries.length !== 1 || entries[0] !== "-tion · 3") fail("retired cards crowd current cards out of Lab diagnostics");
-    else pass("Lab diagnostics list current cards instead of retired cards");
+    for (const draw of [0, 0.999999]) {
+      await tab.evaluate((value) => { Math.random = () => value; }, draw);
+      await tab.click('.dock-btn[aria-label^="Lab"]');
+      await tab.getByText("Cards you keep missing", { exact: true }).waitFor();
+      const entries = await tab.locator(".requeue-l span").allTextContents();
+      if (entries.length !== 2 || !entries.includes("-tion → -ción · 3") || !entries.includes("-tion · 3")) {
+        fail(`Lab did not list the suffix rule and the fixed prompt at draw ${draw}: ${entries.join(", ")}`);
+      } else pass(`Lab lists the same suffix rule and fixed prompt without retired cards at draw ${draw}`);
+      if (draw === 0) {
+        await tab.click('.dock-btn[aria-label^="Ruta"]');
+        await tab.locator('.map-screen').waitFor();
+      }
+    }
     const sound = tab.getByRole("button", { name: "Game sounds", exact: true, pressed: false });
     await sound.click();
     await tab.waitForFunction(() => JSON.parse(localStorage.getItem("mx-pwa:mx:progress")).game.settings.sound === true);
     const stored = await tab.evaluate(() => JSON.parse(localStorage.getItem("mx-pwa:mx:progress")).items);
-    if (retired.some((id) => stored[id]?.lapses !== 8)) fail("Lab diagnostics discard retired review history");
-    else pass("Lab diagnostics preserve retired review history");
+    if (retired.some((id) => stored[id]?.lapses !== 8) || stored["sfx:-tion"]?.lapses !== 3) fail("Lab diagnostics changed saved lapse counts");
+    else pass("Lab diagnostics preserve active and retired review history");
     await context.close();
   }
 
