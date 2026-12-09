@@ -646,6 +646,21 @@ async function assertScrolls(page, where) {
       await input.fill("information");
       if (await open.locator(".machine .out").textContent() !== "información") fail("the converter changed its información result");
     }
+    if (region === "El Subjuntivo") {
+      await open.getByRole('button', { name: 'Hypothetical si', exact: true }).click();
+      const explanation = await open.locator('.codex-body').innerText();
+      if (!/hypothetical.*imperfect subjunctive.*conditional for the result/is.test(explanation) ||
+          !/open condition.*indicative.*Si quieres, te acompaño/is.test(explanation)) {
+        fail('the Subjuntivo codex does not distinguish a hypothetical si clause from an open condition');
+      } else pass('the Subjuntivo codex distinguishes a hypothetical si clause from an open condition');
+      await open.locator('.codex-body .term-link').filter({ hasText: /^conditional$/ }).click();
+      const definition = await open.locator('.gloss-what').innerText();
+      if (!/hypothetical.*gives the result, not the condition/i.test(definition)) {
+        fail('the conditional definition does not scope the rule to the hypothetical pattern');
+      } else pass('the conditional definition scopes the rule to the hypothetical pattern');
+      await open.keyboard.press('Escape');
+      await open.locator('.gloss-card').waitFor({ state: 'hidden' });
+    }
     const body = await open.$eval(".codex-body", (e) => e.textContent.trim().length).catch(() => 0);
     if (!heading) fail(`${region}: the codex rendered no heading`);
     if (body < 60) fail(`${region}: the codex rendered almost nothing (${body} characters)`);

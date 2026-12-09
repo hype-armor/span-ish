@@ -37,10 +37,10 @@ window.MX.imperfectSubjunctiveRegular = [
 
 window.MX.imperfectSubjunctiveUses = [
   {
-    use: "si + contrary to fact",
+    use: "si + hypothetical condition",
     ex: "Si tuviera tiempo, iría contigo.",
     t: "If I had time, I'd go with you.",
-    n: "The other half is the conditional. Si itself never takes one — si tendría is the error to bury.",
+    n: "In this hypothetical pattern, use the imperfect subjunctive after si and the conditional for the result.",
   },
   {
     use: "a trigger, with the main verb in the past",
@@ -113,7 +113,7 @@ window.MX.ruleImperfectSubjunctive = [
     sub: "What goes in the other half?",
     a: "The conditional: viajaría",
     opts: ["The conditional: viajaría", "Another subjunctive: viajara", "The present: viajo", "The future: viajaré"],
-    why: "Si takes the subjunctive and the result takes the conditional. Si tendría is the error worth burying.",
+    why: "In this hypothetical pattern, tuviera is the imperfect subjunctive after si, and viajaría is the conditional result.",
   },
   {
     q: "-ra or -se?",
