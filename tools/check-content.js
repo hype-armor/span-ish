@@ -380,6 +380,7 @@ requireFields("ruleSubjunctiveForms", ["v", "a", "why"]);
 requireUnique("ruleSubjunctiveForms", "the verb", (r) => r.v);
 
 /* These two supply their own options, so the answer has to be among them. */
+requireUnique("rulePreterite", "the card key", (r) => r.key ?? r.q);
 for (const name of ["ruleFacts", "ruleSubjunctive", "rulePreterite", "ruleImperfect", "ruleImperfectSubjunctive"]) {
   requireFields(name, ["q", "sub", "a", "opts", "why"]);
   requireUnique(name, "the prompt", (r) => r.q);

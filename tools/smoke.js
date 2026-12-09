@@ -1979,6 +1979,49 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Strong preterites usually take -ieron, but j stems take -eron. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'One past tense', exact: true }).click();
+    const intro = await tab.locator('.codex-body').innerText();
+    if (!intro.includes('the usual endings') || !intro.includes('use -eron instead of -ieron') ||
+        !intro.includes('tuvieron') || !intro.includes('pusieron') || !intro.includes('dijeron') ||
+        /for every verb|only the stem changes/i.test(intro)) fail('the El Pasado Codex overstates the usual endings');
+    else pass('the El Pasado Codex distinguishes the usual endings from the j-stem exception');
+
+    const cases = [
+      ['A strong preterite like tuve or dijo', 'A strong preterite like tuve or puse', '-e, -iste, -o, -imos, -ieron', 'good', 'use -eron instead of -ieron'],
+      ['dije · traje · conduje', 'dije · traje · conduje', 'The i drops: dijeron', 'good', 'dijeron, trajeron, condujeron'],
+      ['dije · traje · conduje', 'dije · traje · conduje', 'It is regular: dijieron', 'bad', 'dijeron, trajeron, condujeron'],
+    ];
+    for (const [key, prompt, answer, verdict, note] of cases) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+      await tab.evaluate(async (legacyKey) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('rules', 'plain');
+        const index = pool.findIndex((card) => card.id === 'rul:pret:' + legacyKey);
+        if (index < 0) throw new Error(`missing saved preterite card ID: ${legacyKey}`);
+        Math.random = () => (index + 0.5) / pool.length;
+      }, key);
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      await mission.locator('.opt').filter({ hasText: answer }).click();
+      if (await mission.locator('.prompt').textContent() !== prompt ||
+          !await mission.locator(`.verdict-${verdict}`).count() ||
+          !(await mission.locator('.feedback .why').textContent()).includes(note)) {
+        fail(`the strong preterite drill did not grade or explain ${answer} correctly`);
+      } else pass(`the strong preterite drill ${verdict === 'good' ? 'accepts' : 'rejects'} ${answer}`);
+    }
+    await context.close();
+  }
+
   /* Repetition is a cue, not a rule that excludes the preterite. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });

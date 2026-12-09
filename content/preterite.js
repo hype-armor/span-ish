@@ -182,8 +182,10 @@ window.MX.preteriteSentences = [
 /* Rule-level cards for the Rules deck. */
 window.MX.rulePreterite = [
   {
-    q: "A strong preterite like tuve or dijo",
-    sub: "Which endings does it take?",
+    // Keep the saved card key when the prompt changes.
+    key: "A strong preterite like tuve or dijo",
+    q: "A strong preterite like tuve or puse",
+    sub: "What are the usual endings?",
     a: "-e, -iste, -o, -imos, -ieron",
     opts: [
       "-e, -iste, -o, -imos, -ieron",
@@ -191,7 +193,7 @@ window.MX.rulePreterite = [
       "-í, -iste, -ió, -imos, -ieron",
       "-o, -es, -e, -emos, -en",
     ],
-    why: "One set for the whole group, and not one of them carries a written accent — unlike regular hablé and habló.",
+    why: "These endings have no written accents. With a stem ending in j, use -eron instead of -ieron in the third-person plural: dijeron, not dijieron.",
   },
   {
     q: "dije · traje · conduje",
