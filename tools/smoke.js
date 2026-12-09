@@ -1903,6 +1903,42 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Los Atajos uses the same qualified future explanation in the Codex and drill. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Atajos")) .node');
+    };
+    const explainsFuture = (text) => text.includes('Voy a comer.') && text.includes('future plans and events') &&
+      text.includes('guess about the present') && text.includes('Serán las ocho') && !/replaces? the whole future/i.test(text);
+    await openRegion();
+    await tab.click('.codex-link');
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'ir a + infinitive', exact: true }) });
+    if (!explainsFuture(await row.textContent())) fail('the Los Atajos Codex does not qualify the future-tense claim');
+    else pass('the Los Atajos Codex distinguishes future plans from present guesses');
+
+    await openRegion();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('periphrasis', 'plain');
+      const index = pool.findIndex((card) => card.id === 'per:ir a + infinitive');
+      if (index < 0) throw new Error('missing original ir a + infinitive card ID');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const mission = tab.locator('.mission');
+    await mission.locator('.opt').filter({ hasText: 'ir a + infinitive' }).click();
+    if (await mission.locator('.prompt').textContent() !== 'going to / will' ||
+        !await mission.locator('.verdict-good').count() || !explainsFuture(await mission.locator('.feedback .why').textContent())) {
+      fail('the Los Atajos drill changed the accepted answer or does not qualify the future-tense claim');
+    } else pass('the Los Atajos drill still grades ir a + infinitive and explains its limits');
+    await context.close();
+  }
+
   /* Both La Plática cards can offer “wow”; their cues must appear before grading. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
