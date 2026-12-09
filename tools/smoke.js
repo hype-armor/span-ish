@@ -1543,6 +1543,40 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The accent definition must explain the distinction tested by the card. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    // With no review history, this roll selects the penultimate Rules card.
+    await tab.evaluate(() => { Math.random = () => 0.98; });
+    await tab.click('.stage-btn[data-mode="plain"]');
+    await tab.getByText('tú / tu · él / el · sí / si · sé / se', { exact: true }).waitFor();
+    await tab.locator('.mission .prompt-sub .term-link').filter({ hasText: /^accent$/ }).click();
+    const meaning = await tab.locator('.gloss-what').innerText();
+    const examples = await tab.locator('.gloss-ex').innerText();
+    if (!/usual rules would not stress.*tell apart words/is.test(meaning) ||
+        !/café has stress on the last syllable.*tú \(you\) and tu \(your\)/is.test(examples)) {
+      fail('the accent glossary does not explain both uses with examples');
+    } else pass('the accent glossary explains stress and word distinctions');
+    const examplesFit = await tab.locator('.gloss-ex').evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      const dialog = el.closest('.gloss-card').getBoundingClientRect();
+      return top >= Math.max(0, dialog.top) && bottom <= Math.min(innerHeight, dialog.bottom);
+    });
+    if (!examplesFit) fail('the accent glossary clips its examples at 320×568');
+    await assertPageFixed(tab, 'the accent glossary');
+    await tab.keyboard.press('Escape');
+    await tab.locator('.gloss-card').waitFor({ state: 'hidden' });
+    await tab.getByRole('button', { name: /Telling apart two words spelled the same/ }).click();
+    if (!await tab.locator('.verdict-good').isVisible()) fail('the accent distinction card rejected its existing answer');
+    else pass('the accent distinction card still accepts its existing answer');
+    await context.close();
+  }
+
   /* A long Los Cimientos card must not paint its choices over feedback.
      When space is short, the full feedback must be reachable by scrolling. */
   for (const viewport of [{ width: 360, height: 640 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
