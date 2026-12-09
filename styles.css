@@ -1030,20 +1030,31 @@ td .small, .mono.small { font-size: 12px; }
 
 .gloss-backdrop {
   position: fixed; inset: 0; z-index: 60;
-  display: grid; place-items: center; padding: 24px;
+  display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+    max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
   background: rgba(22, 35, 60, .38);
   animation: gloss-in .16s ease both;
 }
 .gloss-card {
-  width: min(440px, 100%); background: var(--card); color: var(--ink);
+  box-sizing: border-box; width: min(440px, 100%); max-height: 100%;
+  display: flex; flex-direction: column; background: var(--card); color: var(--ink);
   border: 1px solid var(--line); border-radius: var(--r);
   box-shadow: var(--sh-3); padding: 20px 22px;
   animation: gloss-rise .2s cubic-bezier(.2, .9, .3, 1) both;
 }
 .gloss-head {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  flex: none;
 }
+.gloss-body {
+  min-height: 0; padding-inline: 2px; overflow-y: auto;
+  overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+.gloss-body:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; border-radius: var(--r-sm); }
 .gloss-term {
+  min-width: 0; overflow-wrap: anywhere;
   font-size: 17px; font-weight: 700; letter-spacing: -.01em;
 }
 .gloss-close {

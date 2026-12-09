@@ -952,6 +952,62 @@ async function assertScrolls(page, where) {
     await open.waitForTimeout(220);
   }
 
+  /* At 200% text size, the definition must scroll without moving Close. */
+  for (const [width, inset] of [[320, 0], [280, 47]]) {
+    const context = await browser.newContext({ viewport: { width, height: 568 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+    await tab.click('.codex-link');
+    await tab.addStyleTag({ content: '.gloss-term {font-size:34px} .gloss-what {font-size:29px} .gloss-ex {font-size:25px}' });
+    const term = tab.locator('.codex-body .term-link').filter({ hasText: /^subjunctive$/i }).first();
+    await term.click();
+    const dialog = tab.getByRole('dialog', { name: 'subjunctive', exact: true });
+    const body = dialog.getByRole('region', { name: 'Definition', exact: true });
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    await dialog.waitFor();
+    if (inset) {
+      const cdp = await context.newCDPSession(tab);
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: inset, right: inset } });
+    }
+    if (!await body.count()) fail('the enlarged glossary has no keyboard-scrollable definition');
+    else {
+      const fits = (rect) => rect && rect.x >= 0 && rect.y >= inset &&
+        rect.x + rect.width <= width - inset + 1 && rect.y + rect.height <= 569;
+      const closeBefore = await close.boundingBox();
+      if (!fits(await dialog.boundingBox()) || !fits(closeBefore)) fail(`the enlarged glossary extends outside the usable ${width}px viewport`);
+      const isAtEnd = () => {
+        const scroller = document.querySelector('.gloss-body');
+        const example = scroller.querySelector('.gloss-ex').getBoundingClientRect();
+        return scroller.scrollTop > 0 && example.bottom <= scroller.getBoundingClientRect().bottom + 1;
+      };
+      if (!await close.evaluate((el) => el === document.activeElement)) fail('the enlarged glossary does not focus Close on entry');
+      await tab.keyboard.press('Tab');
+      if (!await body.evaluate((el) => el === document.activeElement)) fail('Tab does not focus the glossary definition');
+      await tab.keyboard.press('End');
+      await tab.waitForFunction(isAtEnd, null, { timeout: 3000 });
+      pass('the enlarged glossary example is reachable by keyboard');
+      await body.evaluate((el) => { el.scrollTop = 0; });
+      await body.hover();
+      await tab.mouse.wheel(0, 800);
+      await tab.waitForFunction(isAtEnd, null, { timeout: 3000 });
+      pass('the enlarged glossary example is reachable by mouse wheel');
+      const closeAfter = await close.boundingBox();
+      if (!fits(closeAfter) || !closeBefore || Math.abs(closeAfter.y - closeBefore.y) > 1 ||
+          Math.abs(closeAfter.x - closeBefore.x) > 1) fail('scrolling moves Close out of its fixed position');
+      await tab.keyboard.press('Shift+Tab');
+      if (!await close.evaluate((el) => el === document.activeElement)) fail('Shift+Tab does not return to Close');
+    }
+    await assertPageFixed(tab, 'the enlarged glossary');
+    await tab.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (!await term.evaluate((el) => el === document.activeElement)) fail('closing the enlarged glossary does not restore focus to the term');
+    else pass('Escape restores focus to the glossary term');
+    await context.close();
+  }
+
   /* The glossary. A drill that offers "Subjunctive" as an answer and never
      says what one is explains nothing, so the terms in a card's instruction
      and in its explanation are clickable — and the definition has to open in

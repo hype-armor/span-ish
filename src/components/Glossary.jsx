@@ -89,6 +89,7 @@ function linkString(text, seen, open) {
 
 function GlossaryModal({ entry, trigger, onClose }) {
   const closeRef = useRef(null);
+  const bodyRef = useRef(null);
   const backdropRef = useRef(null);
   const returnTo = useRef(null);
 
@@ -103,9 +104,12 @@ function GlossaryModal({ entry, trigger, onClose }) {
     if (closeRef.current) closeRef.current.focus();
     const onKey = (e) => {
       if (e.key === "Escape") { e.preventDefault(); onClose(); }
-      /* Close is the only focusable control in this dialog. Keep both Tab
-         directions here instead of moving focus to the page behind it. */
-      if (e.key === "Tab") { e.preventDefault(); closeRef.current?.focus(); }
+      /* With two stops, Tab and Shift+Tab both move to the other stop. */
+      if (e.key === "Tab") {
+        e.preventDefault();
+        const next = document.activeElement === closeRef.current ? bodyRef : closeRef;
+        next.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
@@ -129,8 +133,10 @@ function GlossaryModal({ entry, trigger, onClose }) {
           <span className="gloss-term">{entry.term}</span>
           <button ref={closeRef} className="gloss-close" onClick={onClose} aria-label="Close">✕</button>
         </div>
-        <p className="gloss-what">{entry.what}</p>
-        {entry.ex && <p className="gloss-ex">{entry.ex}</p>}
+        <div className="gloss-body" ref={bodyRef} tabIndex={0} role="region" aria-label="Definition">
+          <p className="gloss-what">{entry.what}</p>
+          {entry.ex && <p className="gloss-ex">{entry.ex}</p>}
+        </div>
       </div>
     </div>
   );
