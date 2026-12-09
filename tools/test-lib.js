@@ -183,6 +183,26 @@ const srs = load("src/lib/srs.js");
   check("a short deck yields what it has", small.length, 4);
 }
 
+{
+  const day = 86_400_000;
+  const now = 100 * day;
+  const cards = [{ id: "less-late" }, { id: "more-late" }];
+  const history = { "less-late": item({ due: now - day }), "more-late": item({ due: now - 5 * day }) };
+  const saved = JSON.stringify(history);
+  const random = Math.random;
+  try {
+    // The first card gets 10 of 24 weight, not half. This also detects a uniform draw.
+    for (const [roll, expected] of [[0, ["less-late", "more-late"]], [0.45, ["more-late", "less-late"]]]) {
+      Math.random = () => roll;
+      check(`the same overdue cards can appear in either order (draw ${roll})`,
+        srs.buildRound(cards, 2, history, now).map((c) => c.id), expected);
+    }
+  } finally {
+    Math.random = random;
+  }
+  check("drawing a round leaves review history unchanged", JSON.stringify(history), saved);
+}
+
 /* ---------- the Transformer's live converter ---------- */
 
 /* The machine is a heuristic and will never handle every English word, but it
