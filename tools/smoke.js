@@ -2033,27 +2033,34 @@ async function assertScrolls(page, where) {
       [' NACIÓN ', 'Correct'],
       ['nacio\u0301n', 'Correct'],
       ['nacion', 'Correct — spelled nación'],
-      ['an\u0303o', 'Correct', true],
-      ['ano', 'The answer is año', true],
+      ['año', 'Correct', 'año'],
+      ['an\u0303o', 'Correct', 'año'],
+      ['ano', 'The answer is año', 'año'],
+      ['A que hora llega el camion', 'Correct — spelled ¿A qué hora llega el camión?', '¿A qué hora llega el camión?'],
     ]) {
       const region = dictation ? 'El Oído' : 'La Fragua';
       const mode = dictation ? 'ear' : 'forge';
       await tab.goto(base + '/index.html');
       await tab.click(`.map-cell:has(.node-label:text-is("${region}")) .node`);
-      await tab.evaluate((byEar) => {
-        if (!byEar) { Math.random = () => 0; return; }
+      const stage = tab.locator(`.stage-btn[data-mode="${mode}"]`);
+      if (dictation && !(await stage.locator('.stage-text > em').textContent()).includes(
+        'Accent marks and common sentence punctuation are optional. Use ñ where it belongs.'
+      )) fail('the By Ear briefing does not explain optional marks and required ñ');
+      await tab.evaluate((target) => {
+        if (!target) { Math.random = () => 0; return; }
         const { dictation, sentenceDictation } = window.MX;
-        const index = dictation.findIndex(({ w }) => w === 'año');
-        if (index < 0) throw new Error('missing año dictation fixture');
-        Math.random = () => (index + 0.5) / (dictation.length + sentenceDictation.length);
-      }, !!dictation);
-      await tab.click(`.stage-btn[data-mode="${mode}"]`);
+        const prompts = [...dictation.map(({ w }) => w), ...sentenceDictation.map(({ s }) => s)];
+        const index = prompts.indexOf(target);
+        if (index < 0) throw new Error(`missing dictation fixture: ${target}`);
+        Math.random = () => (index + 0.5) / prompts.length;
+      }, dictation ?? null);
+      await stage.click();
       if (!dictation && await tab.locator('.forge-in').textContent() !== 'nation') fail('did not draw the nation fixture');
       const input = tab.locator('.answer-input');
       await input.fill(typed);
       await input.press('Enter');
       const actual = await tab.locator('.verdict-text').textContent();
-      if (dictation && !(await tab.locator('.feedback .why').textContent()).includes("año is 'year'")) fail('did not draw the año fixture');
+      if (dictation === 'año' && !(await tab.locator('.feedback .why').textContent()).includes("año is 'year'")) fail('did not draw the año fixture');
       if (actual !== expected) fail(`${region}, ${typed}: incorrect spelling feedback (${actual})`);
       else pass(`${region}, ${typed}: shows ${expected}`);
     }
