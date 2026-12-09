@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "../react.js";
+import React, { useState, useMemo, useEffect, useRef } from "../react.js";
 import { Table, Speak, Lede, Cards, Card } from "../components/bits.jsx";
 import { convert } from "../lib/suffix.js";
 import {
@@ -33,16 +33,46 @@ const derived = () =>
 
 /* ---------- La Fragua's live converter ---------- */
 
+const converterEmptyMessage = (result) => result
+  ? "No rule matches that ending — try one below."
+  : "Waiting for a word.";
+
 function Converter() {
   const [word, setWord] = useState("information");
+  const [status, setStatus] = useState("");
   const result = useMemo(() => convert(word), [word]);
+  const timer = useRef(null);
+  const composing = useRef(false);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const updateWord = (next, immediate = false) => {
+    setWord(next);
+    clearTimeout(timer.current);
+    if (composing.current && !immediate) return;
+    const announce = () => {
+      const current = convert(next);
+      setStatus(current?.ok ? `Suffix rule guess: ${current.stem}${current.tail}` : converterEmptyMessage(current));
+    };
+    // Keep the visible result live. Announce typed input only after a pause.
+    if (immediate) announce();
+    else timer.current = setTimeout(announce, 400);
+  };
 
   return (
     <div className="machine">
       <p className="machine-label">Suffix rule guess</p>
       <input
         value={word}
-        onChange={(e) => setWord(e.target.value)}
+        onChange={(e) => updateWord(e.target.value)}
+        onCompositionStart={() => {
+          composing.current = true;
+          clearTimeout(timer.current);
+        }}
+        onCompositionEnd={(e) => {
+          composing.current = false;
+          updateWord(e.currentTarget.value);
+        }}
         spellCheck="false"
         autoComplete="off"
         aria-label="English word to convert"
@@ -57,10 +87,11 @@ function Converter() {
           </>
         ) : (
           <span className="out-empty">
-            {result ? "No rule matches that ending — try one below." : "Waiting for a word."}
+            {converterEmptyMessage(result)}
           </span>
         )}
       </div>
+      <div className="machine-status" role="status" aria-atomic="true">{status}</div>
       {result && result.ok && (
         <p className="machine-note">
           <strong>A matching ending does not guarantee a valid translation.</strong>{" "}
@@ -69,7 +100,7 @@ function Converter() {
       )}
       <div className="chips">
         {converterExamples.map((example) => (
-          <button key={example} className="chip chip-d" onClick={() => setWord(example)}>{example}</button>
+          <button key={example} className="chip chip-d" onClick={() => updateWord(example, true)}>{example}</button>
         ))}
       </div>
     </div>

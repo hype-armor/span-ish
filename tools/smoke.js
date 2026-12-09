@@ -1583,6 +1583,65 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Announce the converter's result, not every partial word. */
+  {
+    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.clock.install();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.click('.codex-link');
+    const machine = tab.locator('.machine');
+    const status = machine.getByRole('status');
+    const input = machine.getByRole('textbox', { name: 'English word to convert' });
+    const example = machine.getByRole('button', { name: 'university', exact: true });
+    const focused = (locator) => locator.evaluate((el) => document.activeElement === el);
+    const output = () => machine.locator('.out').textContent();
+    if (await status.count() !== 1) fail('the converter has no accessible status');
+    else {
+      await tab.clock.pauseAt((await tab.evaluate(() => Date.now())) + 1000);
+      if (await status.textContent() !== '' || await status.getAttribute('aria-atomic') !== 'true') {
+        fail('the converter does not expose an initially empty, atomic status');
+      }
+      await example.focus();
+      await tab.keyboard.press('Enter');
+      const guess = 'Suffix rule guess: universidad';
+      if (await output() !== 'universidad' || await status.textContent() !== guess || !await focused(example)) {
+        fail('the converter does not announce the example guess without moving focus');
+      } else pass('the converter exposes the example guess and keeps keyboard focus');
+      await input.focus();
+      await input.fill('ca');
+      await tab.clock.runFor(200);
+      await tab.keyboard.type('t');
+      const noMatch = 'No rule matches that ending — try one below.';
+      await tab.clock.runFor(399);
+      if (await output() !== noMatch || await status.textContent() !== guess) fail('the converter delays the visible update or announces partial input');
+      await tab.clock.runFor(1);
+      if (await status.textContent() !== noMatch || !await focused(input)) fail('the converter does not expose the settled no-match message');
+      else pass('the converter exposes the no-match message after typing stops');
+      await input.dispatchEvent('compositionstart');
+      await input.fill('information');
+      await tab.clock.runFor(800);
+      if (await output() !== 'información' || await status.textContent() !== noMatch) fail('the converter announces unfinished composition');
+      await input.dispatchEvent('compositionend');
+      await tab.clock.runFor(400);
+      if (await status.textContent() !== 'Suffix rule guess: información') fail('the converter does not announce committed composition');
+      else pass('the converter announces the guess after composition ends');
+      await input.fill('');
+      await tab.clock.runFor(400);
+      if (await status.textContent() !== 'Waiting for a word.') fail('the converter leaves a stale status when the input is cleared');
+      await input.fill('cat');
+      await example.focus();
+      await tab.keyboard.press('Enter');
+      await tab.clock.runFor(400);
+      if (await status.textContent() !== guess) fail('pending typing overwrites the converter example status');
+      else pass('the converter example cancels a pending typed announcement');
+    }
+    await context.close();
+  }
+
   /* The article exception depends on stress, not the first letter alone. */
   {
     const context = await browser.newContext();
