@@ -151,8 +151,8 @@ window.MX.glossary = [
   {
     term: "accent",
     also: ["accents", "accented"],
-    what: "The mark over a vowel. It is never decoration — it says the stress falls somewhere the rules would not have put it.",
-    ex: "café, médico, inglés.",
+    what: "A written mark over a vowel. It can mark stress on a syllable the usual rules would not stress. It can also tell apart words that would otherwise be spelled the same.",
+    ex: "café has stress on the last syllable. In tú (you) and tu (your), the accent distinguishes two words.",
   },
   {
     term: "suffix",
