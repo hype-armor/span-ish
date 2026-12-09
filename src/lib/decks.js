@@ -173,7 +173,9 @@ function soundDeck() {
   /* Spelling is the whole point here, so these are graded strictly. */
   const dictationCards = dictation.map((d) => ({
     id: "dic:" + d.w, kind: "type", mod: "sound", listen: true, strict: true,
-    q: "", sub: "Listen, then spell what you hear",
+    q: "", sub: d.meaning
+      ? `Listen, then spell what you hear. Meaning: ${d.meaning}.`
+      : "Listen, then spell what you hear",
     audio: d.w, a: d.w, canon: d.w, why: d.hint + ".",
   }));
 
