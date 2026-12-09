@@ -278,9 +278,9 @@ function subjunctiveDeck() {
   const triggerCards = content.subjunctiveTriggers.map((t) => ({
     id: "trg:" + t.p, kind: "mc", mod: "subjunctive",
     q: t.p, sub: `${t.m} · what follows?`,
-    a: t.s ? "Subjunctive" : "Indicative",
-    opts: ["Subjunctive", "Indicative"],
-    why: t.s
+    a: t.s === "either" ? "Either mood" : t.s ? "Subjunctive" : "Indicative",
+    opts: t.s === "either" ? ["Indicative only", "Either mood"] : ["Subjunctive", "Indicative"],
+    why: t.s === "either" ? t.note : t.s
       ? "Forces the subjunctive — add it to the trigger list."
       : "Takes the indicative: it asserts something real or known.",
   }));

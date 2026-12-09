@@ -1,6 +1,7 @@
 /* Subjunctive
 
-   `triggers` is the lookup table: s:true forces the subjunctive.
+   `triggers` is the lookup table: s:true forces the subjunctive;
+   s:false takes the indicative and s:"either" allows both moods.
    `sentences` give a real pair of forms to choose between — the wrong
    answer is always the other real form, never something ruled out on sight. */
 
@@ -15,7 +16,10 @@ window.MX.subjunctiveTriggers = [
   { p: "para que", s: true, m: "so that" },
   { p: "porque", s: false, m: "because" },
   { p: "antes de que", s: true, m: "before" },
-  { p: "después de que (past event)", s: false, m: "after" },
+  {
+    p: "después de que (past event)", s: "either", m: "after",
+    note: "Both moods can describe a past event. Indicative: Salió después de que terminó la reunión. Subjunctive: Salió después de que terminara la reunión.",
+  },
   { p: "quiero que", s: true, m: "I want (someone) to" },
   { p: "sé que", s: false, m: "I know that" },
   { p: "espero que", s: true, m: "I hope that" },

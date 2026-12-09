@@ -950,8 +950,8 @@ async function assertScrolls(page, where) {
       }
       const cases = [
         ['Everything', 22, null, null],
-        ['Stays indicative', 8, 'Indicative', 'Enter'],
-        ['Stays indicative', 8, 'Indicative', 'Space'],
+        ['Stays indicative', 7, 'Indicative', 'Enter'],
+        ['Stays indicative', 7, 'Indicative', 'Space'],
         ['Forces subjunctive', 14, 'Subjunctive', 'Enter'],
         ['Everything', 22, null, 'Enter'],
       ];
@@ -969,6 +969,11 @@ async function assertScrolls(page, where) {
         if (moods.length !== count || mood && moods.some((value) => value !== mood) ||
             !mood && (!moods.includes('Indicative') || !moods.includes('Subjunctive'))) {
           fail(`the trigger table shows the wrong rows for ${name}`);
+        }
+        const flexible = open.getByRole('row').filter({ has: open.getByRole('cell', { name: 'después de que (past event)', exact: true }) });
+        if (mood ? await flexible.count() !== 0 : await flexible.count() !== 1 ||
+            !/Either mood.*terminó la reunión.*terminara la reunión/s.test(await flexible.textContent())) {
+          fail(`the trigger table misclassifies después de que for ${name}`);
         }
         if (key && !await button.evaluate((el) => el === document.activeElement)) fail(`filtering with ${name} moved keyboard focus`);
       }
@@ -1941,6 +1946,35 @@ async function assertScrolls(page, where) {
       if (!await tab.locator('.verdict-good').count()) fail(`${prompt} no longer accepts ${answer}`);
       else pass(`${prompt} still accepts ${answer}`);
       if (mod === 'rules') checkRule(await tab.locator('.feedback .why').textContent(), 'the article rule verdict');
+    }
+    await context.close();
+  }
+
+  /* A completed event after después de que does not require the indicative. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    for (const [answer, right] of [['Either mood', true], ['Indicative only', false]]) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+      await tab.evaluate(async () => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('subjunctive', 'plain');
+        const index = pool.findIndex((card) => card.id === 'trg:después de que (past event)');
+        if (index < 0) throw new Error('missing original después de que card ID');
+        Math.random = () => (index + 0.5) / pool.length;
+      });
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      await mission.locator('.opt').filter({ hasText: answer }).click();
+      const why = await mission.locator('.feedback .why').textContent();
+      if (await mission.locator('.prompt').textContent() !== 'después de que (past event)' ||
+          !await mission.locator(right ? '.verdict-good' : '.verdict-bad').count() ||
+          !/terminó la reunión.*terminara la reunión/s.test(why)) {
+        fail(`the después de que drill does not explain or grade ${answer} correctly`);
+      } else pass(`the después de que drill ${right ? 'accepts' : 'rejects'} ${answer} and explains both forms`);
     }
     await context.close();
   }
