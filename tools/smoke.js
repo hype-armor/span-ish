@@ -319,6 +319,46 @@ async function assertScrolls(page, where) {
   }
   await page.setViewportSize({ width: 1000, height: 1200 });
 
+  /* The ring should paint only progress that the node reports as nonzero. */
+  for (const hasMastery of [false, true]) {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
+    await noWebfont(context);
+    if (hasMastery) {
+      const save = JSON.parse(UNLOCKED);
+      const now = Date.now();
+      save.items['rul:sfx:-tion'] = { right: 2, wrong: 0, streak: 2, ease: 2.4, interval: 8, due: now + 86_400_000, last: now, lapses: 0 };
+      await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    }
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    if (!hasMastery) await tab.getByRole('button', { name: 'Look around first', exact: true }).click();
+    const cases = hasMastery
+      ? [['Los Cimientos', 1], ['La Arena', 0]] // One held card rounds to zero in the larger mixed deck.
+      : [['Los Cimientos', 0]];
+    for (const theme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: theme });
+      await tab.locator(`.app[data-theme="${theme}"]`).waitFor();
+      for (const [region, percent] of cases) {
+        const node = tab.getByRole('button', { name: new RegExp(`^${region},`) });
+        const ring = await node.evaluate((el) => {
+          const track = getComputedStyle(el.querySelector('.node-track'));
+          const fill = el.querySelector('.node-fill');
+          return {
+            label: el.getAttribute('aria-label'),
+            track: track.visibility === 'visible' && track.stroke !== 'none' && parseFloat(track.strokeWidth) > 0,
+            fill: getComputedStyle(fill).visibility === 'visible',
+            dash: fill.getAttribute('stroke-dasharray'),
+          };
+        });
+        if (!ring.track || !ring.label.includes(` ${percent} per cent held`) ||
+            ring.fill !== (percent > 0) || ring.dash !== `${percent} 100`) {
+          fail(`${region} ring does not match ${percent}% mastery in ${theme} mode`);
+        } else pass(`${region} ring matches ${percent}% mastery in ${theme} mode`);
+      }
+    }
+    await context.close();
+  }
+
   /* Lab toggle state must be available to keyboard and assistive technology. */
   await page.click('.dock-btn[aria-label^="Lab"]');
   await page.waitForSelector('.lab-screen .switch');
