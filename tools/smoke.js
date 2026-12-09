@@ -1756,7 +1756,9 @@ async function assertScrolls(page, where) {
     const machine = tab.locator('.machine');
     const out = machine.locator('.out');
     const input = machine.getByRole('textbox', { name: 'English word to convert' });
-    const measure = () => out.evaluate((el) => {
+    const measure = () => out.evaluate(async (el) => {
+      // Let the result render and the reduced-motion ending animation settle.
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const stem = el.querySelector('.stem');
       const tail = el.querySelector('.tail');
       const scroll = el.closest('.scroll-box');
@@ -1770,6 +1772,7 @@ async function assertScrolls(page, where) {
       return {
         text: el.textContent,
         tail: tail.textContent,
+        fontSize: parseFloat(getComputedStyle(stem).fontSize),
         lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
         fits: rects.every((rect) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) &&
           scroll.scrollWidth <= scroll.clientWidth + 1,
@@ -1786,7 +1789,8 @@ async function assertScrolls(page, where) {
     });
     await input.fill('internationalization');
     const long = await measure();
-    if (long.text !== 'internationalización' || long.tail !== 'ción' || long.lines < 2 || !long.fits ||
+    if (long.text !== 'internationalización' || long.tail !== 'ción' || long.fontSize !== 2 * short.fontSize ||
+        long.lines < 2 || !long.fits ||
         !await machine.getByText('A matching ending does not guarantee a valid translation.', { exact: true }).isVisible()) {
       fail(`the enlarged converter result does not wrap with its highlighted ending and warning (${JSON.stringify(long)})`);
     } else pass('the enlarged converter result wraps without requiring sideways scrolling');
