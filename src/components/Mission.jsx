@@ -269,6 +269,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
         return;
       }
       if (!answered && card.kind === "mc" && /^[1-9]$/.test(e.key)) {
+        // Some keyboard layouts use Shift to type a digit.
+        if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
         const i = Number(e.key) - 1;
         if (i < card.opts.length) { e.preventDefault(); choose(card.opts[i]); }
       }
