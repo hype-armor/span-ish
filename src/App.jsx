@@ -203,10 +203,6 @@ export function App() {
     };
   }, []);
 
-  const summary = useMemo(
-    () => summarise(progress.items, Date.now(), ALL_IDS, ALL_ID_SET),
-    [progress.items],
-  );
   const points = useMemo(() => masteryPoints(progress.items, ALL_IDS), [progress.items]);
 
   if (!loaded || !game) {
@@ -232,7 +228,10 @@ export function App() {
 
   const region = view.region ? regionById(view.region) : null;
   const inMission = view.at === "mission" && region && view.stage;
-  const streak = streakStatus(game, Date.now());
+  // A due time can pass between screens without any change to saved progress.
+  const now = Date.now();
+  const summary = summarise(progress.items, now, ALL_IDS, ALL_ID_SET);
+  const streak = streakStatus(game, now);
   const dockPip = summary.due > 0 && !game.today.goalMet ? summary.due : 0;
 
   /* Today names the region it is sending you to, so this only has to guard
@@ -252,6 +251,7 @@ export function App() {
             <MapScreen
               game={game}
               progress={progress}
+              now={now}
               onRegion={(r) => setView({ at: "region", region: r.id })}
             />
           )}
@@ -289,7 +289,7 @@ export function App() {
           )}
 
           {view.at === "today" && (
-            <TodayScreen game={game} progress={progress} summary={summary} onRegion={goRegion} />
+            <TodayScreen game={game} progress={progress} summary={summary} now={now} onRegion={goRegion} />
           )}
 
           {view.at === "lab" && (

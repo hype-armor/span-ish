@@ -27,9 +27,8 @@ function cellFor(index) {
 
 const RADIUS = 15.9155; // a circle with a circumference of 100, so dasharray is a percentage
 
-export function MapScreen({ game, progress, onRegion }) {
+export function MapScreen({ game, progress, now, onRegion }) {
   const open = unlockedRegions(game);
-  const now = Date.now();
 
   const cells = REGIONS.map((region, i) => ({ region, ...cellFor(i) }));
   const rows = Math.max(...cells.map((c) => c.row)) + 1;
