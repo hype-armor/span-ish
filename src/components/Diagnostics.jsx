@@ -32,8 +32,8 @@ export function Diagnostics({ progress }) {
 }
 
 function ScheduleDiagnostics({ progress }) {
-  /* Ids are not readable. Label by the prompt rather than the answer: on a
-     multiple-choice card the answer is "el" or "la", which identifies nothing.
+  /* Prefer a stable label for a rule with multiple examples. Otherwise label
+     by the prompt rather than the answer: "el" or "la" identifies nothing.
      Dictation has no visible prompt, so fall back to what is said. */
   const labelFor = useMemo(() => {
     const map = new Map();
@@ -41,7 +41,7 @@ function ScheduleDiagnostics({ progress }) {
       if (map.has(card.id)) continue;
       /* Sentence prompts carry the blank glyph, which reads oddly out of the
          drill; show it as an ordinary gap. */
-      const label = (card.q || card.canon || card.a || "").replace(/⌷/g, "___");
+      const label = (card.diagnosticLabel || card.q || card.canon || card.a || "").replace(/⌷/g, "___");
       map.set(card.id, label.trim());
     }
     return map;

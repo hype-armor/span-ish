@@ -132,6 +132,7 @@ function suffixDeck() {
     const [english, spanish] = pick(r.ex);
     return {
       id: "sfx:" + r.en, kind: "type", mod: "suffix",
+      diagnosticLabel: `${r.en} → ${r.es}`,
       q: english, sub: "Type the Spanish word",
       a: spanish, canon: spanish, audio: spanish,
       why: `${r.en} → ${r.es}. ${r.note}`,
