@@ -604,7 +604,23 @@ function Clock({ limit, paused, onExpire }) {
     };
   }, [limit, paused]);
 
-  return <div className="clock" data-low={left < 0.28}><i style={{ width: left * 100 + "%" }} /></div>;
+  const limitSeconds = limit / 1000;
+  const seconds = Math.ceil(left * limitSeconds);
+  // Chromium does not expose aria-valuetext on a meter. Describe the units explicitly.
+  return (
+    <div
+      className="clock"
+      data-low={left < 0.28}
+      role="meter"
+      aria-label="Mission countdown"
+      aria-valuemin={0}
+      aria-valuemax={limitSeconds}
+      aria-valuenow={seconds}
+      aria-description={`${seconds} of ${limitSeconds} seconds remaining`}
+    >
+      <i style={{ width: left * 100 + "%" }} />
+    </div>
+  );
 }
 
 /* How a card is named on the results screen.
