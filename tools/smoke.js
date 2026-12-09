@@ -1931,6 +1931,43 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Repetition is a cue, not a rule that excludes the preterite. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'Which one, and why', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'siempre · todos los días · cada verano', exact: true }) });
+    const note = await row.textContent();
+    if (!note.includes('Iba al mercado todos los sábados.') || !note.includes('Durante tres años, fui al mercado todos los sábados.') ||
+        !note.includes('series as finished')) fail('the El Pasado Codex does not distinguish a routine from a finished series');
+    else pass('the El Pasado Codex distinguishes a routine from a finished series');
+
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === 'rul:impf:A habit: every day, always, as a child');
+      if (index < 0) throw new Error('missing original past-habit card ID');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const mission = tab.locator('.mission');
+    const subtitle = await mission.locator('.prompt-sub').textContent();
+    await mission.locator('.opt').filter({ hasText: 'Imperfect' }).click();
+    const explanation = await mission.locator('.feedback .why').textContent();
+    if (!subtitle.includes('routine, without focusing on its end') || !await mission.locator('.verdict-good').count() ||
+        !explanation.includes('The imperfect describes the routine here') || !explanation.includes('as one finished series')) {
+      fail('past-habit drill does not preserve the grade and explain when the preterite is possible');
+    } else pass('past-habit drill still accepts Imperfect and explains when the preterite is possible');
+    await context.close();
+  }
+
   /* Los Atajos uses the same qualified future explanation in the Codex and drill. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
