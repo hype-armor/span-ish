@@ -26,7 +26,7 @@ window.MX.ruleGenderExceptions = [
   {
     q: "agua · alma · área",
     a: "el",
-    why: "Feminine nouns that borrow el to avoid the a-a clash. The adjective still agrees as feminine: el agua fría."
+    why: "Use el directly before most singular feminine nouns that begin with a stressed a sound. Compare el agua (stressed) with la alberca (unstressed). Agreement stays feminine: el agua fría."
   }
 ];
 
