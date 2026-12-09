@@ -687,12 +687,12 @@ export const CODEX = {
     {
       id: "patterns",
       short: "Ten patterns",
-      title: "Ten patterns that replace a tense system",
+      title: "Ten useful verb patterns",
       Body: ({ speak }) => (
         <>
           <Lede>
-            A helper verb plus an infinitive says what English needs a whole separate tense for. These
-            are not beginner crutches — Mexican speakers reach for them first. A bonus: Mexico prefers
+            These helper-verb patterns are common in everyday Mexican Spanish. Use them to talk about
+            plans, recent actions, habits, and more. A bonus: Mexico prefers
             the simple past over the present perfect, so <em>ya comí</em> covers what Spain would say
             with <em>ya he comido</em>.
           </Lede>

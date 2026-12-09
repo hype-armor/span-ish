@@ -1,6 +1,6 @@
 /* Periphrasis
 
-   Verb + preposition + infinitive patterns that stand in for whole tenses.
+   Common helper-verb patterns for plans, recent actions, and more.
    `conf` names the patterns worth confusing this one with — they become
    the wrong answers, so the drill never offers an obviously silly option. */
 
@@ -12,7 +12,7 @@ window.MX.periphrasis = [
     m: "going to / will",
     ex: "Voy a comer.",
     t: "I'm going to eat.",
-    note: "Replaces the whole future tense, and Mexicans prefer it anyway.",
+    note: "Common for future plans and events. The simple future can also express a guess about the present: Serán las ocho (It’s probably eight o’clock now).",
     conf: ["acabar de + infinitive", "volver a + infinitive"]
   },
   {
