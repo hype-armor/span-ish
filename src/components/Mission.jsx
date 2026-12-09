@@ -59,15 +59,17 @@ function forgeParts(card) {
 
 const fold = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
+// Compare spelling without forgiving missing accents or letters.
+const writtenSpelling = (s) => s.trim().toLowerCase().normalize("NFC");
+
 /* Suffix rules accept multiple spellings. On a correct answer, show a hint
    only for an accent difference and give the spelling of that same variant. */
 function suffixSpellingCue(typed, variants) {
-  const written = (s) => s.trim().toLowerCase().normalize("NFC");
   const withoutAcute = (s) => s.normalize("NFD").replace(/\u0301/g, "");
-  const answer = written(typed);
-  if (variants.some((s) => written(s) === answer)) return null;
+  const answer = writtenSpelling(typed);
+  if (variants.some((s) => writtenSpelling(s) === answer)) return null;
   const plain = withoutAcute(answer);
-  return variants.find((s) => withoutAcute(written(s)) === plain);
+  return variants.find((s) => withoutAcute(writtenSpelling(s)) === plain);
 }
 
 /* Dictation is unanswerable without a voice, and silently playing nothing
@@ -346,9 +348,11 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   if (!card) return null;
 
   const nextIn = answered ? previewInterval(history, verdict === "right") : 0;
-  const spellingCue = verdict === "right" && card.canon && typed
-    ? (Array.isArray(card.a) ? suffixSpellingCue(typed, card.a) : (typed.trim() !== card.canon ? card.canon : null))
-    : null;
+  let spellingCue = null;
+  if (verdict === "right" && card.canon && typed) {
+    if (Array.isArray(card.a)) spellingCue = suffixSpellingCue(typed, card.a);
+    else if (writtenSpelling(typed) !== writtenSpelling(card.canon)) spellingCue = card.canon;
+  }
   const hasBlank = card.q && card.q.indexOf(BLANK) >= 0;
   const ambush = mode === "ambush" && card.kind === "mc" && card.opts.length === 2;
   const forge = mode === "forge" ? forgeParts(card) : null;
