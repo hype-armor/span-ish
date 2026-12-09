@@ -729,6 +729,34 @@ async function assertScrolls(page, where) {
       else pass('Codex audio keeps the custom name for the ser conjugation');
     }
     if (region === "El Subjuntivo") {
+      const filters = open.locator('.codex-body .chips');
+      if (await open.getByRole('group', { name: 'Filter triggers by mood', exact: true }).count() !== 1) {
+        fail('the trigger filters do not expose their group name');
+      }
+      const cases = [
+        ['Everything', 22, null, null],
+        ['Stays indicative', 8, 'Indicative', 'Enter'],
+        ['Stays indicative', 8, 'Indicative', 'Space'],
+        ['Forces subjunctive', 14, 'Subjunctive', 'Enter'],
+        ['Everything', 22, null, 'Enter'],
+      ];
+      for (const [name, count, mood, key] of cases) {
+        const button = filters.getByRole('button', { name, exact: true });
+        if (key) await button.press(key);
+        const state = await filters.getByRole('button').evaluateAll((els) => els.map((el) => ({
+          text: el.textContent.trim(), pressed: el.getAttribute('aria-pressed'), highlighted: el.classList.contains('on'),
+        })));
+        if (state.length !== 3 || state.some(({ text, pressed, highlighted }) =>
+          pressed !== String(text === name) || highlighted !== (text === name))) {
+          fail(`the trigger filters do not expose ${name} as the only pressed choice`);
+        } else pass(`the trigger filters expose ${name} as the only pressed choice`);
+        const moods = await open.locator('.codex-body tbody td:last-child .pill').allTextContents();
+        if (moods.length !== count || mood && moods.some((value) => value !== mood) ||
+            !mood && (!moods.includes('Indicative') || !moods.includes('Subjunctive'))) {
+          fail(`the trigger table shows the wrong rows for ${name}`);
+        }
+        if (key && !await button.evaluate((el) => el === document.activeElement)) fail(`filtering with ${name} moved keyboard focus`);
+      }
       await open.getByRole('button', { name: 'Hypothetical si', exact: true }).click();
       const explanation = await open.locator('.codex-body').innerText();
       if (!/hypothetical.*imperfect subjunctive.*conditional for the result/is.test(explanation) ||
