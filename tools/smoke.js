@@ -1487,7 +1487,22 @@ async function assertScrolls(page, where) {
     await open.waitForSelector(".mission.mode-boss", { timeout: 5000 });
     const width = () => open.$eval(".bosshp > i", (e) => parseFloat(e.style.width));
     const hearts = () => open.$$eval(".heart[data-on='true']", (els) => els.length);
+    const cdp = await context.newCDPSession(open);
+    const { root } = await cdp.send('DOM.getDocument');
+    const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.bosshp' });
+    const checkMeter = async (expectedHp) => {
+      const expected = 100 * expectedHp / maxHp;
+      const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+      const meter = nodes.find((node) => !node.ignored && node.role?.value === 'meter');
+      const bounds = Object.fromEntries((meter?.properties ?? []).map(({ name, value }) => [name, value.value]));
+      if (meter?.name?.value !== 'Boss health' || !Number.isFinite(meter?.value?.value) ||
+          Math.abs(meter.value.value - expected) > 0.0001 || bounds.valuemin !== 0 || bounds.valuemax !== 100 ||
+          Math.abs(await width() - expected) > 0.0001) {
+        fail(`the accessible Boss health meter does not match the visible ${expected}%`);
+      } else pass(`the accessible Boss health meter matches the visible ${expected}%`);
+    };
 
+    await checkMeter(maxHp);
     const startHp = await width();
     const startHearts = await hearts();
     if (startHp !== 100) fail(`the boss opened on ${startHp}% health`);
@@ -1511,6 +1526,7 @@ async function assertScrolls(page, where) {
     const hp = async () => Math.round(await width() * maxHp / 100);
     if (await hp() !== maxHp - 10) fail("right answer did not take 10 HP from the boss");
     else pass("right answers wound the boss");
+    await checkMeter(maxHp - 10);
 
     const flash = open.locator('.flash-heal');
     let firstAnimation;
@@ -1520,6 +1536,7 @@ async function assertScrolls(page, where) {
       if ((await open.locator('.flash-heal').allTextContents()).join('') !== `+${restored}` || await hp() !== expectedHp || await hearts() !== expectedLives) {
         fail(`boss healing feedback or state is incorrect for +${restored} HP`);
       } else pass(`a miss spends a life and reports +${restored} HP restored`);
+      await checkMeter(expectedHp);
       if (restored === 7) {
         firstAnimation = await open.evaluateHandle(() => document.querySelector('.flash-heal')?.getAnimations()[0]);
         await open.clock.runFor(300);
