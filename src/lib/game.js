@@ -95,7 +95,7 @@ export const MODES = {
   },
   ambush: {
     id: "ambush", name: "Emboscada", en: "Ambush",
-    note: "Two forms, both real. Pick fast — left or right.",
+    note: "Tap an answer or swipe left or right across the choices.",
   },
   forge: {
     /* Not "La Fragua": that is the region's own name, and a mission header

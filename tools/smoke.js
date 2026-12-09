@@ -2323,6 +2323,43 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Ambush swipes start on the choices, and tapping a choice still works. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const input = await context.newCDPSession(tab);
+    const swipeRight = async (target) => {
+      const { x, y, height } = await target.boundingBox();
+      const point = { x: x + 20, y: y + height / 2 };
+      await input.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [point] });
+      await input.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...point, x: point.x + 65 }] });
+      await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    const choices = tab.locator('.ambush-opt');
+    for (const expected of [1, 0]) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+      const stage = tab.locator('.stage-btn[data-mode="ambush"]');
+      const note = await stage.locator('.stage-text > em').innerText();
+      if (!/tap an answer.*swipe left or right across the choices/i.test(note)) fail('the Ambush briefing omits tapping or the swipe area');
+      await stage.tap();
+      await choices.first().waitFor();
+      if (expected === 1) {
+        await swipeRight(tab.locator('.mission .prompt'));
+        if (await tab.locator('.feedback').count()) fail('a swipe on the Ambush prompt submitted an answer');
+        await swipeRight(choices.first());
+      } else await choices.first().tap();
+      await tab.locator('.feedback').waitFor({ timeout: 3000 });
+      const states = await choices.evaluateAll((buttons) => buttons.map((button) => button.dataset.s));
+      const selected = states.includes('wrong') ? states.indexOf('wrong') : states.indexOf('right');
+      if (selected !== expected) fail(`Ambush chose the wrong option after ${expected === 1 ? 'a right swipe' : 'a tap'}`);
+      else pass(`Ambush accepts ${expected === 1 ? 'a right swipe across the choices' : 'a tap on the left choice'}`);
+    }
+    await context.close();
+  }
+
   /* Drive a timed card with a controlled clock. A pause must preserve the
      remainder before and after the deadline. */
   {
