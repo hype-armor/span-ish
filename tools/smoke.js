@@ -521,7 +521,21 @@ async function assertScrolls(page, where) {
     else pass(`${label} focuses the results heading and describes the score`);
   }
 
+  async function checkFirstMissionBadge(tab, earned) {
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    const badge = tab.locator('.badges .badge').filter({ hasText: 'First mission' });
+    const status = earned ? 'earned' : 'not yet earned';
+    const snapshot = (await badge.ariaSnapshot()).replace(/\s+,/g, ',');
+    if (!snapshot.includes(`First mission, ${status}`) || /🏅|◦/.test(snapshot) ||
+        await badge.getAttribute('data-on') !== String(earned)) {
+      fail(`Today does not expose First mission as ${status} without its decorative icon`);
+    } else pass(`Today exposes First mission as ${status}`);
+    await tab.getByRole('button', { name: 'Ruta — The road', exact: true }).click();
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+  }
+
   /* play a mission to the end: answer, advance, repeat */
+  await checkFirstMissionBadge(page, false);
   await page.click(".stage-btn:not([disabled])");
   await page.waitForSelector(".mission", { timeout: 5000 });
   let answered = 0, finished = false;
@@ -581,6 +595,7 @@ async function assertScrolls(page, where) {
   /* clearing a mission has to open the next one */
   await page.click('.mission-foot button:has-text("Back to")');
   await page.waitForSelector(".region-screen", { timeout: 5000 });
+  await checkFirstMissionBadge(page, true);
   const openNow = await page.$$eval(".stage-btn", (els) => els.filter((e) => !e.disabled).length);
   if (openNow < 2) fail("clearing the first mission did not open the second");
   else pass("clearing a mission opens the next one");
