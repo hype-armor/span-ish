@@ -1000,9 +1000,9 @@ export const CODEX = {
         <>
           <Lede>
             A single-topic mission tells you which rule applies before you start — real Spanish does
-            not. The Arena interleaves all ten regions and picks by how overdue each item is. Every
-            item also carries its own difficulty: things you keep missing come back sooner forever,
-            things you never miss stretch out faster than a fixed ladder would.
+            not. The Arena mixes cards from all ten regions. Each card keeps its own review
+            schedule: cards you miss come back sooner, and cards you keep getting right come back
+            at longer intervals.
           </Lede>
           <Cards cols={2}>
             <Card className="lift">
@@ -1013,10 +1013,11 @@ export const CODEX = {
               </div>
             </Card>
             <Card className="lift">
-              <div className="card-k">Decay picks the order</div>
+              <div className="card-k">A weighted draw, not a fixed order</div>
               <div className="card-v">
-                Nothing is drawn at random. Whatever is furthest past its due date comes first, with
-                room kept in every run for material you have not met yet.
+                Regular Arena rounds draw cards at random. Due dates and review history affect a
+                card’s chance of appearing, but do not set the order. New cards and cards that are
+                not due yet can also appear.
               </div>
             </Card>
           </Cards>

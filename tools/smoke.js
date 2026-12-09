@@ -743,6 +743,14 @@ async function assertScrolls(page, where) {
       await open.keyboard.press('Escape');
       await open.locator('.gloss-card').waitFor({ state: 'hidden' });
     }
+    if (region === "La Arena") {
+      const explanation = await open.locator('.codex-body').innerText();
+      if (!/Regular Arena rounds draw cards at random/i.test(explanation) ||
+          !/Due dates and review history.*chance of appearing, but do not set the order/is.test(explanation) ||
+          !/New cards and cards that are not due yet can also appear/i.test(explanation)) {
+        fail('the Arena Codex does not explain the weighted draw');
+      } else pass('the Arena Codex explains why the most overdue card does not always come first');
+    }
     const body = await open.$eval(".codex-body", (e) => e.textContent.trim().length).catch(() => 0);
     if (!heading) fail(`${region}: the codex rendered no heading`);
     if (body < 60) fail(`${region}: the codex rendered almost nothing (${body} characters)`);
