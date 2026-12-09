@@ -2481,6 +2481,55 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A clipboard completion must not overwrite status from a newer action. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.progressCopies = [];
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: () => new Promise((resolve, reject) => window.progressCopies.push({ resolve, reject })) },
+      });
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    const copy = tab.getByRole('button', { name: 'Copy progress', exact: true });
+    const paste = tab.getByRole('button', { name: 'Paste to restore', exact: true });
+    const panel = tab.locator('.panel').filter({ has: copy });
+    const status = panel.getByRole('status');
+    const field = panel.getByRole('textbox', { name: 'Progress data' });
+    const settleCopy = (index, ok) => tab.evaluate(async ({ index, ok }) => {
+      const { resolve, reject } = window.progressCopies[index];
+      if (ok) resolve();
+      else reject(new Error('Clipboard blocked by test'));
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    }, { index, ok });
+    for (const [index, ok] of [[0, true], [1, false]]) {
+      await copy.press('Enter');
+      await paste.press('Enter');
+      await settleCopy(index, ok);
+      if (await status.textContent() !== '' || await field.inputValue() !== '' || !await paste.evaluate((el) => el === document.activeElement)) {
+        fail(`a superseded Copy ${ok ? 'success' : 'failure'} changes the Paste status, field, or focus`);
+      } else pass(`a superseded Copy ${ok ? 'success' : 'failure'} leaves Paste unchanged`);
+    }
+    await copy.press('Enter');
+    await copy.press('Enter');
+    await settleCopy(3, true);
+    const latest = await status.textContent();
+    await settleCopy(2, false);
+    if (latest !== 'Copied to clipboard.' || await status.textContent() !== latest) fail('an older Copy replaces the newer Copy status');
+    else pass('out-of-order Copy completion preserves the latest Copy status');
+    await copy.press('Enter');
+    await settleCopy(4, false);
+    if (!(await status.textContent()).startsWith('Clipboard blocked') || !(await field.inputValue()).includes('"items"')) {
+      fail('a current Copy failure no longer explains how to copy the export manually');
+    } else pass('the latest Copy failure still offers manual export');
+    if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== UNLOCKED) fail('clipboard status changes saved progress');
+    await context.close();
+  }
+
   /* Replacing a backup is destructive and needs an explicit second action. */
   {
     const context = await browser.newContext();
