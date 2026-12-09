@@ -886,6 +886,7 @@ td .small, .mono.small { font-size: 12px; }
   font-family: 'IBM Plex Mono', monospace; font-size: clamp(20px, 5vw, 30px); font-weight: 600;
   margin-top: 14px; letter-spacing: -.02em; min-height: 1.2em;
 }
+.machine .out { overflow-wrap: anywhere; }
 .stem { color: var(--deep-ink); }
 .tail { color: var(--accent); animation: swap .4s cubic-bezier(.2,.9,.3,1); display: inline-block; }
 .out-empty { color: var(--deep-faint); font-size: 14px; font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 500; }

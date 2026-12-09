@@ -1744,6 +1744,55 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Keep converter guesses within the Codex at 200% output text size. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.click('.codex-link');
+    const machine = tab.locator('.machine');
+    const out = machine.locator('.out');
+    const input = machine.getByRole('textbox', { name: 'English word to convert' });
+    const measure = () => out.evaluate((el) => {
+      const stem = el.querySelector('.stem');
+      const tail = el.querySelector('.tail');
+      const scroll = el.closest('.scroll-box');
+      const range = document.createRange();
+      range.selectNodeContents(stem);
+      const stemRects = [...range.getClientRects()];
+      range.selectNodeContents(tail);
+      const tailRects = [...range.getClientRects()];
+      const bounds = el.getBoundingClientRect();
+      const rects = [...stemRects, ...tailRects];
+      return {
+        text: el.textContent,
+        tail: tail.textContent,
+        lines: new Set(rects.map((rect) => Math.round(rect.top))).size,
+        fits: rects.every((rect) => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) &&
+          scroll.scrollWidth <= scroll.clientWidth + 1,
+      };
+    });
+    await input.fill('information');
+    const short = await measure();
+    if (short.text !== 'información' || short.lines !== 1 || !short.fits) fail('the default converter result does not fit on one line');
+    else pass('the default converter result fits on one line');
+    await out.evaluate((el) => {
+      const fontSize = parseFloat(getComputedStyle(el).fontSize);
+      el.style.transition = 'none';
+      el.style.fontSize = `${2 * fontSize}px`;
+    });
+    await input.fill('internationalization');
+    const long = await measure();
+    if (long.text !== 'internationalización' || long.tail !== 'ción' || long.lines < 2 || !long.fits ||
+        !await machine.getByText('A matching ending does not guarantee a valid translation.', { exact: true }).isVisible()) {
+      fail(`the enlarged converter result does not wrap with its highlighted ending and warning (${JSON.stringify(long)})`);
+    } else pass('the enlarged converter result wraps without requiring sideways scrolling');
+    await context.close();
+  }
+
   /* Announce the converter's result, not every partial word. */
   {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
