@@ -1618,6 +1618,44 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Correct spellings are equal across case and Unicode composition. */
+  {
+    const context = await browser.newContext();
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    for (const [typed, expected, dictation] of [
+      ['nación', 'Correct'],
+      [' NACIÓN ', 'Correct'],
+      ['nacio\u0301n', 'Correct'],
+      ['nacion', 'Correct — spelled nación'],
+      ['an\u0303o', 'Correct', true],
+      ['ano', 'The answer is año', true],
+    ]) {
+      const region = dictation ? 'El Oído' : 'La Fragua';
+      const mode = dictation ? 'ear' : 'forge';
+      await tab.goto(base + '/index.html');
+      await tab.click(`.map-cell:has(.node-label:text-is("${region}")) .node`);
+      await tab.evaluate((byEar) => {
+        if (!byEar) { Math.random = () => 0; return; }
+        const { dictation, sentenceDictation } = window.MX;
+        const index = dictation.findIndex(({ w }) => w === 'año');
+        if (index < 0) throw new Error('missing año dictation fixture');
+        Math.random = () => (index + 0.5) / (dictation.length + sentenceDictation.length);
+      }, !!dictation);
+      await tab.click(`.stage-btn[data-mode="${mode}"]`);
+      if (!dictation && await tab.locator('.forge-in').textContent() !== 'nation') fail('did not draw the nation fixture');
+      const input = tab.locator('.answer-input');
+      await input.fill(typed);
+      await input.press('Enter');
+      const actual = await tab.locator('.verdict-text').textContent();
+      if (dictation && !(await tab.locator('.feedback .why').textContent()).includes("año is 'year'")) fail('did not draw the año fixture');
+      if (actual !== expected) fail(`${region}, ${typed}: incorrect spelling feedback (${actual})`);
+      else pass(`${region}, ${typed}: shows ${expected}`);
+    }
+    await context.close();
+  }
+
   /* Enter commits IME text before it can submit the answer. */
   {
     const context = await browser.newContext();
