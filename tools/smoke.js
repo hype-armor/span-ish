@@ -1152,6 +1152,20 @@ async function assertScrolls(page, where) {
     await tab.clock.runFor(1800);
     if (await burstVisible()) fail(`the ${reducedMotion} confetti does not clear at natural completion`);
     else pass(`the ${reducedMotion} confetti clears at natural completion`);
+    const changeMotion = async (system, app) => {
+      await tab.emulateMedia({ reducedMotion: system });
+      await tab.clock.runFor(32);
+      await tab.locator(`.app[data-motion="${app}"]`).waitFor({ timeout: 2500 });
+      await tab.clock.runFor(48);
+    };
+    if (reducedMotion === 'no-preference') {
+      const clears = await tab.evaluate(() => window.confettiClears);
+      await changeMotion('reduce', 'reduced');
+      if (await burstVisible()) fail('enabling reduced motion replays finished confetti');
+      await changeMotion('no-preference', 'full');
+      if (await burstVisible() || await tab.evaluate(() => window.confettiClears) > clears + 1) fail('returning to full motion replays finished confetti');
+      else pass('changing the system preference does not replay finished confetti');
+    }
     await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
     await finish();
     await tab.getByRole('button', { name: 'Back to Los Cimientos', exact: true }).click();
@@ -1165,6 +1179,19 @@ async function assertScrolls(page, where) {
     if (await burstVisible()) fail(`the ${reducedMotion} confetti remains on the map`);
     if (await tab.evaluate(() => window.confettiClears) !== clearsOnExit) fail(`the ${reducedMotion} confetti still updates the canvas after exit`);
     else pass(`the ${reducedMotion} confetti stops writing to the canvas after exit`);
+    if (reducedMotion === 'no-preference') {
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+      await stage.click();
+      await finish();
+      const result = tab.locator('.result');
+      await result.evaluate((el) => { window.openResult = el; });
+      await changeMotion('reduce', 'reduced');
+      const clears = await tab.evaluate(() => window.confettiClears);
+      await tab.clock.runFor(500);
+      if (await burstVisible() || await tab.evaluate(() => window.confettiClears) !== clears ||
+          !await result.evaluate((el) => window.openResult === el)) fail('enabling reduced motion does not stop the active burst in place');
+      else pass('enabling reduced motion stops the active burst without leaving results');
+    }
     await context.close();
   }
 
@@ -2492,6 +2519,45 @@ async function assertScrolls(page, where) {
     await tab.waitForSelector('.map-screen');
     if (await theme.getAttribute('data-theme') !== 'light') fail('an invalid current theme hid the legacy manual choice');
     else pass('a valid legacy manual theme survives an invalid current value');
+    await context.close();
+  }
+
+  /* A system preference change applies to the screen that is already open. */
+  for (const savedMotion of ['full', 'reduced']) {
+    const context = await browser.newContext({ reducedMotion: 'no-preference' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.settings.motion = savedMotion;
+    await context.addInitScript((value) => {
+      const key = 'mx-pwa:mx:progress';
+      localStorage.setItem(key, value);
+      window.progressWrites = 0;
+      const setItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (name, data) {
+        if (name === key) window.progressWrites++;
+        return setItem.call(this, name, data);
+      };
+    }, JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const map = tab.locator('.map-screen');
+    await map.waitFor();
+    await map.evaluate((el) => { window.openMotionScreen = el; });
+    if (await tab.locator('.app').getAttribute('data-motion') !== savedMotion) fail(`motion does not start from the saved ${savedMotion} setting`);
+    for (const [system, expected] of [['reduce', 'reduced'], ['no-preference', savedMotion]]) {
+      await tab.emulateMedia({ reducedMotion: system });
+      try {
+        await tab.waitForFunction(({ system, expected }) =>
+          matchMedia('(prefers-reduced-motion: reduce)').matches === (system === 'reduce') &&
+          document.querySelector('.app').dataset.motion === expected, { system, expected }, { timeout: 2500 });
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        fail(`an open screen does not use ${expected} motion with system ${system} and saved ${savedMotion}`);
+      }
+    }
+    if (!await map.evaluate((el) => window.openMotionScreen === el) || await tab.evaluate(() => window.progressWrites) !== 0) {
+      fail('changing system motion replaces the screen or writes the saved preference');
+    } else pass(`system motion changes leave the open map and saved ${savedMotion} preference intact`);
     await context.close();
   }
 

@@ -38,6 +38,7 @@ export function App() {
   const [progress, setProgress] = useState(EMPTY);
   const [manualTheme, setManualTheme] = useState(null);
   const [systemTheme, setSystemTheme] = useState("light");
+  const [systemQuiet, setSystemQuiet] = useState(false);
   const theme = manualTheme ?? systemTheme;
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState({ at: "map" });
@@ -57,6 +58,19 @@ export function App() {
       return () => media.removeEventListener("change", update);
     }
     // Older Safari uses the MediaQueryList-specific listener methods.
+    media.addListener?.(update);
+    return () => media.removeListener?.(update);
+  }, []);
+
+  useEffect(() => {
+    const media = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!media) return;
+    const update = () => setSystemQuiet(media.matches);
+    update();
+    if (media.addEventListener) {
+      media.addEventListener("change", update);
+      return () => media.removeEventListener("change", update);
+    }
     media.addListener?.(update);
     return () => media.removeListener?.(update);
   }, []);
@@ -94,10 +108,6 @@ export function App() {
 
   /* A system-level preference for less motion wins over the in-app setting;
      the setting can only ever turn more of it off. */
-  const systemQuiet =
-    typeof window !== "undefined" && window.matchMedia
-      ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      : false;
   const motion = !game || systemQuiet || game.settings.motion === "reduced" ? "reduced" : "full";
 
   useEffect(() => {

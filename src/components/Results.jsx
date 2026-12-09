@@ -34,20 +34,30 @@ export function MissionResult({ region, stage, outcome, onRestart, onExit, motio
     return () => clearTimeout(t);
   }, [percent]);
 
-  /* The burst is saved for a mission actually cleared, so it keeps meaning
-     something. With motion turned down it still fires — it just holds still. */
+  /* Celebrate when results open, not when the system preference changes. */
+  const initialMotion = useRef(motion);
+  const stopBurst = useRef(null);
   useEffect(() => {
     if (won === false || !canvasRef || !canvasRef.current) return;
     const canvas = canvasRef.current;
-    const stop = burst(canvas, {
+    stopBurst.current = burst(canvas, {
       x: canvas.clientWidth / 2,
       y: canvas.clientHeight * 0.34,
       hue: percent >= 80 ? 145 : 214,
       count: percent === 100 ? 70 : 44,
-      still: motion === "reduced",
+      still: initialMotion.current === "reduced",
     });
-    return typeof stop === "function" ? stop : undefined;
-  }, [won, canvasRef, percent, motion]);
+    return () => {
+      stopBurst.current?.();
+      stopBurst.current = null;
+    };
+  }, [won, canvasRef, percent]);
+
+  useLayoutEffect(() => {
+    if (motion !== "reduced" || initialMotion.current === "reduced") return;
+    stopBurst.current?.();
+    stopBurst.current = null;
+  }, [motion]);
 
   useEffect(() => {
     if (level && level.after > level.before) {
