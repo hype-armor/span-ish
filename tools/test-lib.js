@@ -318,6 +318,17 @@ const srs = load("src/lib/srs.js");
     { "4-9": { right: 7, wrong: 2 }, retired: { right: 1, wrong: 0 } });
   check("ignoring a malformed band preserves card history and topic scores", [result.items, result.scores], [items, scores]);
   check("a legacy save without reviews still loads", normalise({ scores }).reviews, {});
+
+  const partial = { right: 2, wrong: 1, streak: 2 };
+  const recovered = normalise({
+    ...saved,
+    items: { missing: null, string: "broken", array: [], ...items, partial },
+    game: { settings: { motion: "reduced", sound: false, haptics: false } },
+  });
+  check("loading skips malformed card entries and keeps existing schedules and legacy defaults", recovered.items,
+    { ...items, partial: item({ ...partial, interval: 3, lapses: 1 }) });
+  check("ignoring malformed cards preserves other progress", [recovered.scores, recovered.reviews, recovered.game.settings],
+    [scores, result.reviews, { motion: "reduced", sound: false, haptics: false }]);
 }
 
 /* ---------- the game layer ---------- */

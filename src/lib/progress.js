@@ -32,7 +32,11 @@ function normaliseItem(raw) {
 export function normalise(saved) {
   const shaped = saved && (saved.items || saved.scores) ? saved : { scores: saved || {}, items: {} };
   const items = {};
-  for (const [id, raw] of Object.entries(shaped.items || {})) items[id] = normaliseItem(raw);
+  for (const [id, raw] of Object.entries(shaped.items || {})) {
+    // Do not turn an invalid record into a reviewed card.
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
+    items[id] = normaliseItem(raw);
+  }
 
   /* Added later than the rest, so older saves simply have none. */
   const reviews = {};
