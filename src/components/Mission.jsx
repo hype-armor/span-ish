@@ -62,9 +62,9 @@ const fold = (t) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,
 // Compare spelling without forgiving missing accents or letters.
 const writtenSpelling = (s) => s.trim().toLowerCase().normalize("NFC");
 
-/* Suffix rules accept multiple spellings. On a correct answer, show a hint
-   only for an accent difference and give the spelling of that same variant. */
-function suffixSpellingCue(typed, variants) {
+/* For cards with multiple accepted answers, show a spelling hint only for
+   an accent difference. Give the spelling of the variant the learner typed. */
+function variantSpellingCue(typed, variants) {
   const withoutAcute = (s) => s.normalize("NFD").replace(/\u0301/g, "");
   const answer = writtenSpelling(typed);
   if (variants.some((s) => writtenSpelling(s) === answer)) return null;
@@ -350,7 +350,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   const nextIn = answered ? previewInterval(history, verdict === "right") : 0;
   let spellingCue = null;
   if (verdict === "right" && card.canon && typed) {
-    if (Array.isArray(card.a)) spellingCue = suffixSpellingCue(typed, card.a);
+    if (Array.isArray(card.a)) spellingCue = variantSpellingCue(typed, card.a);
     else if (writtenSpelling(typed) !== writtenSpelling(card.canon)) spellingCue = card.canon;
   }
   const hasBlank = card.q && card.q.indexOf(BLANK) >= 0;

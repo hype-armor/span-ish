@@ -353,7 +353,7 @@ function mexicanismosDeck() {
   return content.mexicanismos.filter((w) => w.mx !== w.sp).map((w) => ({
     id: "mex:" + w.mx, kind: "type", mod: "mexicanismos",
     q: w.en, sub: "Type the Mexican word",
-    a: w.mx, canon: w.mx, audio: w.mx,
+    a: w.alts ? [w.mx, ...w.alts] : w.mx, canon: w.mx, audio: w.mx,
     why: `Spain says ${w.sp}. ${w.n}`,
   }));
 }

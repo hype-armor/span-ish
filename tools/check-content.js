@@ -363,6 +363,14 @@ checkBlankSpacing("backshift", (r) => [r.s]);
 
 requireFields("mexicanismos", ["mx", "sp", "en", "n"]);
 requireUnique("mexicanismos", "the Mexican word", (r) => r.mx);
+for (const { mx, alts } of MX.mexicanismos || []) {
+  if (alts === undefined) continue;
+  if (!Array.isArray(alts) || !alts.length ||
+      alts.some((alt) => typeof alt !== "string" || !alt || alt !== alt.trim()) ||
+      new Set([mx, ...alts]).size !== alts.length + 1) {
+    fail("mexicanismos", `"${mx}" needs distinct, non-empty alternate spellings or forms`);
+  }
+}
 requireFields("connectors", ["p", "m", "u"], { min: 4 });
 requireUnique("connectors", "the phrase", (r) => r.p);
 checkConf("connectors", (r) => r.p);
