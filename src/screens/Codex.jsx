@@ -14,13 +14,31 @@ export function CodexScreen({ region, speak, onExit }) {
   const [at, setAt] = useState(0);
   const entry = entries[at];
   const rail = useRef(null);
+  const titleBox = useRef(null);
   const heading = useRef(null);
   const focusChapter = useRef(false);
+  const [titleOverflows, setTitleOverflows] = useState(false);
 
   useLayoutEffect(() => {
+    if (titleBox.current) titleBox.current.scrollTop = 0;
     if (!focusChapter.current) return;
     focusChapter.current = false;
     heading.current?.focus({ preventScroll: true });
+  }, [at]);
+
+  useEffect(() => {
+    const box = titleBox.current;
+    if (!box) return;
+    const check = () => setTitleOverflows(box.scrollHeight > box.clientHeight);
+    check();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", check);
+      return () => window.removeEventListener("resize", check);
+    }
+    const observer = new ResizeObserver(check);
+    observer.observe(box);
+    observer.observe(heading.current);
+    return () => observer.disconnect();
   }, [at]);
 
   /* Keep the chapter you are on in view. With names rather than dots the rail
@@ -46,7 +64,13 @@ export function CodexScreen({ region, speak, onExit }) {
     <div className="screen codex">
       <header className="screen-top">
         <button className="icon-btn small" onClick={onExit} aria-label="Back to the region">‹</button>
-        <div className="screen-title">
+        <div
+          className="screen-title"
+          ref={titleBox}
+          tabIndex={titleOverflows ? 0 : -1}
+          role={titleOverflows ? "region" : undefined}
+          aria-label={titleOverflows ? "Chapter heading" : undefined}
+        >
           <span className="screen-eyebrow">{region.name} · codex</span>
           <h2 ref={heading} tabIndex={-1}>{entry.title}</h2>
         </div>
