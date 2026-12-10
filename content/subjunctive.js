@@ -158,12 +158,13 @@ window.MX.subjunctiveSentences = [
     id: "porque",
     trig: "porque",
     mood: "ind",
+    why: "Here, porque gives a reason the speaker presents as true, so it takes the indicative.",
     sents: [
       {
-        s: "No salgo porque ___ lloviendo.",
+        s: "Me quedo en casa porque ___ lloviendo.",
         ind: "está",
         sub: "esté",
-        t: "I'm not going out because it's raining."
+        t: "I'm staying home because it's raining."
       },
       { s: "Como porque ___ hambre.", ind: "tengo", sub: "tenga", t: "I'm eating because I'm hungry." }
     ]
