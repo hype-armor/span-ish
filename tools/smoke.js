@@ -2623,6 +2623,45 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Past clock time can set the scene without imposing an always-imperfect rule. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const correct = 'It gives the background time for our departure';
+    const distractors = ['Because ser is irregular in the preterite', 'Because the sentence has two verbs', 'Because it happened long ago'];
+    for (const [guess, verdict] of [[correct, 'good'], [distractors[0], 'bad']]) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+      await tab.evaluate(async () => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('rules', 'plain');
+        const index = pool.findIndex((card) => card.id === 'rul:impf:Eran las tres cuando salimos');
+        if (index < 0) throw new Error('missing saved background-time card ID');
+        Math.random = () => (index + 0.5) / pool.length;
+      });
+      await tab.locator('.stage-btn[data-mode="plain"]').click();
+      const mission = tab.locator('.mission');
+      const choices = mission.locator('.opt');
+      const labels = (await choices.allTextContents()).map((text) => text.replace(/^\d+\s*/, ''));
+      if (await mission.locator('.prompt').textContent() !== 'Eran las tres cuando salimos' ||
+          await mission.locator('.prompt-sub').textContent() !== 'Why is the first verb imperfect?' ||
+          labels.sort().join('|') !== [correct, ...distractors].sort().join('|')) {
+        fail('the background-time drill changed its prompt or lacks the intended choices');
+        continue;
+      }
+      await assertCardFits(tab, 'the background-time rule question at 280×600');
+      await choices.filter({ hasText: new RegExp(`${guess}$`) }).click();
+      const why = await mission.locator('.feedback .why').textContent();
+      if (!await mission.locator(`.verdict-${verdict}`).count() || !why.includes('Eran las tres sets the scene for salimos') ||
+          !why.includes('La reunión fue a las tres')) fail(`the background-time rule does not grade or explain ${guess} correctly`);
+      else pass(`the background-time rule ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess}`);
+      await assertCardFits(tab, `the background-time rule feedback (${verdict}) at 280×600`);
+    }
+    await context.close();
+  }
+
   /* Repetition is a cue, not a rule that excludes the preterite. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
