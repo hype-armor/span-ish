@@ -4046,20 +4046,19 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Table headers and mission instructions need 4.5:1 for normal text in both themes. */
+  /* Small HUD text, table headers, and mission instructions need 4.5:1 in both themes. */
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.reviews.new = { right: 1, wrong: 0 };
     save.scores.rules = { right: 1, total: 1, best: 1 };
+    for (const id of ['mex:carro', 'mex:celular']) {
+      save.items[id] = { right: 0, wrong: 1, streak: 0, interval: 0, due: 0, last: 0, ease: 2.18, lapses: 1 };
+    }
     await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
     const tab = await context.newPage();
     await tab.goto(base + '/index.html');
-    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
-    await tab.click('.codex-link');
-    await tab.getByRole('button', { name: 'Suffix map', exact: true }).click();
-
     const luminance = (color) => {
       const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
       if (!rgb) throw new Error(`expected an opaque sRGB color, got ${color}`);
@@ -4081,6 +4080,20 @@ async function assertScrolls(page, where) {
       }
       throw new Error('the text has no opaque backing color');
     };
+    const due = tab.locator('.hud-chip.due');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      await due.waitFor();
+      const ratio = contrast(...await due.evaluate(onSolidBackground));
+      const result = `the top bar due count has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+      if (await due.textContent() !== '2 due' || await due.getAttribute('aria-label') !== '2 items due') fail(`the ${scheme} due count is wrong`);
+      if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+      else pass(result);
+    }
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'Suffix map', exact: true }).click();
     for (const [screen, selector, requiredHeader] of [
       ['Codex', '.codex', 'English'], ['Lab', '.lab-screen', 'Scheduled interval'],
     ]) {
