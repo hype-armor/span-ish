@@ -210,8 +210,9 @@ requireUnique("vowels", "the letter", (r) => r.l);
 requireFields("consonants", ["l", "r", "w"]);
 requireUnique("consonants", "the letter", (r) => r.l);
 if (Array.isArray(MX.consonants)) {
-  for (const { l, n } of MX.consonants) {
+  for (const { l, n, cue } of MX.consonants) {
     if (n !== undefined && (typeof n !== "string" || !n.trim())) fail("consonants", `"${l}" needs a non-empty note when specified`);
+    if (cue !== undefined && (typeof cue !== "string" || !cue.trim())) fail("consonants", `"${l}" needs a non-empty cue when specified`);
   }
 }
 requireFields("xSounds", ["w", "s", "ex", "n"]);

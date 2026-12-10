@@ -153,7 +153,7 @@ function soundDeck() {
   /* x has four values of its own, so it is drilled separately below. */
   const consonantCards = consonants.filter((c) => c.l !== "x").map((c) => ({
     id: "snd:" + c.l, kind: "mc", mod: "sound",
-    q: c.l, sub: "How is it pronounced in Mexico?", a: c.r,
+    q: c.l, sub: c.cue ?? "How is it pronounced in Mexico?", a: c.r,
     opts: shuffle([c.r, ...sample(consonants.filter((o) => o.r !== c.r && o.l !== "x"), 3).map((o) => o.r)]),
     why: `As in ${c.w}.${c.n ? ` ${c.n}` : ""}`,
   }));
