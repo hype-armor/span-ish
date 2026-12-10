@@ -193,7 +193,7 @@ window.MX.glossary = [
   {
     term: "trigger",
     also: ["triggers"],
-    what: "A phrase that forces the mood of whatever follows it, regardless of what you meant.",
-    ex: "Ojalá que always takes the subjunctive.",
+    what: "A word or phrase that helps you choose the verb mood in the clause it introduces. Some require a particular mood; with others, the meaning in context matters.",
+    ex: "Cuando llegues, avísame. (future arrival → subjunctive) / Cuando llego a casa, ceno. (routine → indicative)",
   },
 ];
