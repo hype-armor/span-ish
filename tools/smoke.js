@@ -1411,6 +1411,10 @@ async function assertScrolls(page, where) {
       else pass(`results distinguish ${combo} in a row from ${score}`);
       await assertCardFits(tab, `the La Calle result for ${score} at 280×600`);
       if (combo === '6') {
+        const mark = tab.locator('.result-screen .mission-top .mission-count');
+        if (!await mark.isVisible() || await mark.textContent() !== '✓' || await mark.getAttribute('aria-hidden') !== 'true') {
+          fail('a perfect Recon run does not retain its decorative check mark');
+        } else pass('a perfect Recon run retains its decorative check mark');
         await tab.setViewportSize({ width: 360, height: 640 });
         await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
       }
@@ -1836,6 +1840,8 @@ async function assertScrolls(page, where) {
     if (await tab.locator('.result-h').textContent() !== 'Run ended' || await tab.locator('.ring-l').textContent() !== '0 of 1') {
       fail('a first-card miss did not report a Sudden Death loss after one answer');
     } else pass('a miss ends Sudden Death on the spot and reports a loss');
+    if (await tab.locator('.result-screen .mission-top .mission-count').isVisible()) fail('a Sudden Death loss shows the success check mark');
+    else pass('a Sudden Death loss does not show a success check mark');
     await checkResultFocus(tab, 'a Sudden Death loss');
 
     const named = tab.locator('.requeue-l span');
@@ -1984,6 +1990,9 @@ async function assertScrolls(page, where) {
     else pass('the newer boss flash outlasts the previous timer');
     await open.locator('.mission-foot button').click();
     await checkResultFocus(open, 'a Boss loss');
+    if (await open.locator('.result-h').textContent() !== 'It survived' ||
+        await open.locator('.result-screen .mission-top .mission-count').isVisible()) fail('a Boss loss has the wrong headline or shows the success check mark');
+    else pass('a Boss loss reports It survived without a success check mark');
     await open.getByRole('button', { name: 'Run it again', exact: true }).click();
     await open.waitForSelector('.mission.mode-boss .opt');
     if (await open.locator('.flash-slot .flash').count() || await hp() !== maxHp || await hearts() !== startHearts) {
