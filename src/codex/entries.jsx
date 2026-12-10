@@ -663,14 +663,13 @@ export const CODEX = {
       Body: () => (
         <>
           <Lede>
-            For most verbs the choice is aspect: the same event, reported or described. For these
-            four it is the word itself that changes, and picking the wrong one says something you
-            did not mean.
+            For most verbs the choice is aspect: the same event, reported or described. With these
+            four verbs, the tense can also change how you understand the sentence.
           </Lede>
           <Table head={["Verb", "Preterite", "Imperfect"]}>
             <tr>
               <td className="key">saber</td>
-              <td><b>supe</b> — found out</td>
+              <td><b>supe</b> — {preteriteStems.find((v) => v.v === "saber")?.n}</td>
               <td className="dim">sabía — knew</td>
             </tr>
             <tr>
