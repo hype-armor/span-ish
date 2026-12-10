@@ -337,13 +337,13 @@ export const CODEX = {
     {
       id: "vowels",
       short: "Five vowels",
-      title: "Five vowels, and no reduction",
+      title: "The five vowel sounds",
       Body: ({ speak }) => (
         <>
           <Lede>
-            Spanish spelling is fully phonetic: five vowel sounds, no reduction, no schwa, no silent
-            endings. The drills run both directions — rules about letters, and dictation where audio
-            plays and you write it down.
+            Spanish has five basic vowel sounds. In some Mexican speech, unstressed vowels can sound
+            shorter or weaker. Spanish does not routinely replace unstressed vowels with a schwa, like the first sound in English <em>about</em>.
+            Use the examples below for clear pronunciation. The drills cover letter sounds and dictation.
           </Lede>
           <Cards cols={3}>
             {vowels.map((v) => (

@@ -1,6 +1,6 @@
 /* Pronunciation
 
-   Five vowels that never reduce, the consonants that differ from English,
+   Five vowel sounds, the consonants that differ from English,
    the four values of x, and the stress rules. `dictation` items are spelled
    from audio, so they are the one place accents are graded strictly. */
 
