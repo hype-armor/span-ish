@@ -57,6 +57,7 @@ body {
   --primary-tint: #E9EFFD;
   --accent: #D68A16;
   --accent-tint: #FBF0DC;
+  --hud-due-text: #8B500F;
   --good: #1F8A5B;
   --good-tint: #E4F4EC;
   --bad: #C8483C;
@@ -87,6 +88,7 @@ body {
   --primary-tint: #1C2740;
   --accent: #EBB55F;
   --accent-tint: #2A2418;
+  --hud-due-text: var(--accent);
   --good: #58C79A;
   --good-tint: #10281F;
   --bad: #F0857A;
@@ -223,7 +225,7 @@ body {
   font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
   background: var(--line-soft); color: var(--muted); white-space: nowrap;
 }
-.hud-chip.due { background: var(--accent-tint); color: var(--accent); }
+.hud-chip.due { background: var(--accent-tint); color: var(--hud-due-text); }
 .hud-chip.streak[data-alive="true"] { background: var(--good-tint); color: var(--good); }
 .hud-chip.streak[data-risk="true"] { background: var(--accent-tint); color: var(--accent); }
 
