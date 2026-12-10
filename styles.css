@@ -597,6 +597,7 @@ body {
 .verdict-good .verdict-text { color: var(--answer-good-text); }
 .verdict-bad .verdict-text { color: var(--answer-bad-text); }
 .verdict-text .mono { font-weight: 600; }
+.feedback-audio-note { color: var(--muted); font-size: 12px; }
 .why {
   font-size: clamp(12px, 1.75vh, 13.5px); line-height: 1.55; color: var(--muted);
   background: var(--bg-tint); border-radius: var(--r-sm);
