@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from "../react.js";
 import { Scroll } from "../components/Scroll.jsx";
 import { entriesFor } from "../codex/entries.jsx";
-import { hasSpeechSynthesis } from "../lib/speech.js";
+import { hasSpeechSynthesis, useSpeech } from "../lib/speech.js";
 
 /* The reference material for one region, one entry at a time.
  *
@@ -10,7 +10,8 @@ import { hasSpeechSynthesis } from "../lib/speech.js";
  * tables above every drill, which meant the material was always in the way and
  * never actually studied. Here it is a place, and the missions are next door.
  */
-export function CodexScreen({ region, speak, onExit }) {
+export function CodexScreen({ region, onExit }) {
+  const speak = useSpeech({ cancelOnUnmount: true });
   const entries = entriesFor(region.id);
   const [at, setAt] = useState(0);
   const entry = entries[at];
