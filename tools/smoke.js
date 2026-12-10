@@ -4247,6 +4247,49 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Optional feedback audio must not offer a dead button without speech synthesis. */
+  for (const [api, guess, verdict] of [['missing', 'nación', 'good'], ['missing', 'país', 'bad'], ['supported', 'nación', 'good']]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript(({ save, api }) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      Math.random = () => 0;
+      window.feedbackSpeech = [];
+      if (api === 'missing') delete window.speechSynthesis;
+      else {
+        window.speechSynthesis.cancel = () => {};
+        window.speechSynthesis.speak = (utterance) => window.feedbackSpeech.push([utterance.text, utterance.lang]);
+      }
+    }, { save: UNLOCKED, api });
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== 'nation') fail('the optional speech test did not draw nation');
+    const input = mission.getByRole('textbox', { name: 'Your answer' });
+    await input.fill(guess);
+    await input.press('Enter');
+    const status = mission.getByRole('status').filter({ has: tab.locator('.verdict-text') });
+    const hear = status.getByRole('button', { name: 'Hear it', exact: true });
+    const note = status.getByText('Audio unavailable.', { exact: true });
+    if (!await status.evaluate((el, kind) => el.classList.contains(`verdict-${kind}`), verdict)) fail(`${api} speech changed the grading verdict`);
+    if (api === 'missing') {
+      if (await hear.count() || !await note.isVisible()) fail('feedback offers unusable speech or omits the audio notice');
+      else pass(`feedback explains missing optional audio after a ${verdict === 'good' ? 'correct' : 'wrong'} answer`);
+    } else {
+      if (await note.count()) fail('feedback says audio is unavailable with a supported API');
+      await hear.press('Enter');
+      if (JSON.stringify(await tab.evaluate(() => window.feedbackSpeech)) !== JSON.stringify([['nación', 'es-MX']])) {
+        fail('the optional speech control did not request nación exactly once');
+      } else pass('Hear it requests the canonical answer once when speech synthesis is supported');
+    }
+    await assertCardFits(tab, `feedback with ${api} audio at 280×600`);
+    await mission.getByRole('button', { name: 'Next', exact: true }).press('Enter');
+    if (await mission.locator('.prompt').textContent() !== 'decision' || await status.count()) fail('Next cannot leave the audio feedback');
+    await context.close();
+  }
+
   /* Recon can draw dictation; missing speech is a card-level warning. */
   for (const [speechAvailable, dictation] of [[false, true], [true, true], [false, false]]) {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });

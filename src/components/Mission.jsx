@@ -5,7 +5,7 @@ import { matches } from "../lib/text.js";
 import { buildRound, bossRound, previewInterval, isDue } from "../lib/srs.js";
 import { MODES, TIMED_MODES, comboMultiplier } from "../lib/game.js";
 import { sfx } from "../lib/juice.js";
-import { useSpeech } from "../lib/speech.js";
+import { hasSpeechSynthesis, useSpeech } from "../lib/speech.js";
 import { MissionResult } from "./Results.jsx";
 import { Glossed, useGlossary } from "./Glossary.jsx";
 
@@ -543,9 +543,11 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                       <span className="mono">{card.canon || card.a}</span>
                     )}
                   </span>
-                  {card.audio && (
+                  {card.audio && (hasSpeechSynthesis() ? (
                     <button className="speak" onClick={() => speak(card.audio)} aria-label="Hear it">▶</button>
-                  )}
+                  ) : (
+                    <span className="feedback-audio-note">Audio unavailable.</span>
+                  ))}
                 </div>
 
                 <div className="why"><Glossed>{card.why}</Glossed></div>
