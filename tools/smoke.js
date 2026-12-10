@@ -2848,6 +2848,32 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Saved misses do not depend on review-interval totals. */
+  for (const [lapses, hasBands] of [[3, false], [2, false], [3, true]]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.reviews = hasBands ? { new: { right: 0, wrong: 1 } } : {};
+    save.items['snd:h'] = { right: 0, wrong: lapses, streak: 0, ease: 2.4, interval: 1, due: 1, last: 1, lapses };
+    save.items['retired:snd'] = { ...save.items['snd:h'], wrong: 8, lapses: 8 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.getByText('How the schedule is doing', { exact: true }).waitFor();
+    const panel = tab.locator('.panel').filter({ hasText: 'How the schedule is doing' });
+    const title = panel.getByText('Cards you keep missing', { exact: true });
+    const expected = lapses >= 3 ? ['h · 3'] : [];
+    const entries = await panel.locator('.requeue-l span').allTextContents();
+    if (await title.count() !== Number(expected.length > 0) || JSON.stringify(entries) !== JSON.stringify(expected)) {
+      fail(`Lab lists the wrong repeated misses with ${lapses} misses and interval totals ${hasBands ? 'present' : 'absent'}`);
+    } else pass(`Lab lists the expected repeated misses with ${lapses} misses and interval totals ${hasBands ? 'present' : 'absent'}`);
+    if (await panel.getByRole('columnheader', { name: 'Scheduled interval', exact: true }).count() !== Number(hasBands) ||
+        await panel.getByText(/^Nothing to report yet\./).count() !== Number(!hasBands)) fail('repeated misses change the interval report');
+    if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== JSON.stringify(save)) fail('displaying repeated misses changes the saved progress');
+    await context.close();
+  }
+
   /* Lab labels shared suffix history by rule and excludes retired cards. */
   {
     const context = await browser.newContext();
