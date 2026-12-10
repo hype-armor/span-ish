@@ -325,14 +325,13 @@ function subjunctiveDeck() {
     why: `${c.s.replace("___", c.sub)} — ${c.t} In this hypothetical pattern, use the imperfect subjunctive after si and the conditional for the result.`,
   }));
 
-  /* Same triggers as above, pulled into the past. The wrong answer is the
-     present subjunctive. */
+  /* Practice the imperfect subjunctive for the intended past context. */
   const backshiftCards = content.backshift.map((b) => ({
     id: "bs:" + b.id, kind: "mc", mod: "subjunctive",
-    q: b.s.replace("___", BLANK), sub: `${b.trig} · the main verb is in the past`,
+    q: b.s.replace("___", BLANK), sub: b.cue ?? `${b.trig} · the main verb is in the past`,
     a: b.past, opts: shuffle([b.past, b.present]),
     audio: b.s.replace("___", b.past),
-    why: `${b.s.replace("___", b.past)} — ${b.t} A past main verb pulls the subjunctive back with it.`,
+    why: `${b.s.replace("___", b.past)} — ${b.t} ${b.why ?? "A past main verb pulls the subjunctive back with it."}`,
   }));
 
   return [...triggerCards, ...sentenceCards, ...formationCards, ...siCards, ...backshiftCards];

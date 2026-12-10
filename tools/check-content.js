@@ -350,6 +350,11 @@ requireUnique("backshift", "the id", (r) => r.id);
 (MX.backshift || []).forEach((r, i) => {
   if (!String(r.s).includes("___")) fail("backshift", `entry ${i} has no ___ blank`);
   if (r.past === r.present) fail("backshift", `entry ${i} has identical options, so the card has no answer`);
+  for (const field of ["cue", "why"]) {
+    if (r[field] !== undefined && (typeof r[field] !== "string" || !r[field].trim())) {
+      fail("backshift", `entry ${i} needs a non-empty ${field} when specified`);
+    }
+  }
 });
 
 requireFields("genderEndings", ["end", "g", "ex"]);
