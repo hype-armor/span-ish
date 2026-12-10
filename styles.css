@@ -757,7 +757,7 @@ body {
 .rank-bar { flex: 1; height: 7px; border-radius: 999px; background: var(--line-soft); overflow: hidden; }
 .rank-bar i { display: block; height: 100%; border-radius: 999px; transition: width .5s; }
 .rank-n { flex: none; width: 30px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
-.rank-note { flex: none; width: 84px; color: var(--faint); font-size: 10.5px; }
+.rank-note { flex: none; width: 84px; color: var(--muted); font-size: .75rem; }
 .rank-burnished { color: var(--accent); } i.rank-burnished { background: var(--accent); }
 .rank-mature { color: var(--good); } i.rank-mature { background: var(--good); }
 .rank-solid { color: var(--primary); } i.rank-solid { background: var(--primary); }
@@ -1019,7 +1019,9 @@ td .small, .mono.small { font-size: 12px; }
 }
 @media (max-width: 720px) {
   .g3, .g2 { grid-template-columns: 1fr; }
-  .rank-note { display: none; }
+  .rank-row { display: grid; grid-template-columns: minmax(68px, 1fr) minmax(24px, 2fr) max(30px, 4ch); gap: 2px 9px; }
+  .rank-key, .rank-n { width: auto; overflow-wrap: anywhere; }
+  .rank-note { grid-column: 1 / -1; width: auto; overflow-wrap: anywhere; }
   .tablewrap { overflow-x: auto; }
   table { font-size: 12.5px; }
   th { padding: 8px; font-size: 9.5px; letter-spacing: .07em; }

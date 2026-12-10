@@ -867,6 +867,63 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Narrow Today keeps the rank definitions with their counts. */
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.items['rul:sfx:-tion'] = { right: 3, wrong: 0, streak: 3, ease: 2.4, interval: 21, due: 1, last: 1, lapses: 0 };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    const ranks = tab.locator('.ranks');
+    const mature = ranks.locator('.rank-row').filter({ has: tab.getByText('mature', { exact: true }) });
+    const notes = ['60+ days', '21+ days', '8+ days', 'under a week', 'lapsed to zero', 'never asked'];
+    if (await mature.locator('.rank-n').textContent() !== '1') fail('Today reports the wrong mature count');
+    for (const [width, height, scale] of [[390, 844, 1], [320, 568, 2], [800, 720, 1]]) {
+      await tab.setViewportSize({ width, height });
+      const state = await ranks.evaluate((el, factor) => {
+        for (const child of el.querySelectorAll('*')) child.style.setProperty('transition', 'none', 'important');
+        const scaled = [...el.querySelectorAll('.rank-row, .rank-note')].every((label) => {
+          label.style.removeProperty('font-size');
+          const target = factor * parseFloat(getComputedStyle(label).fontSize);
+          if (factor > 1) label.style.fontSize = `${target}px`;
+          return Math.abs(parseFloat(getComputedStyle(label).fontSize) - target) < 0.1;
+        });
+        const fits = [...el.children].every((row) => {
+          const bounds = row.getBoundingClientRect();
+          return row.scrollWidth <= row.clientWidth + 1 && Array.from(row.querySelectorAll('.rank-key, .rank-note, .rank-n')).every((label) => {
+            const range = document.createRange();
+            range.selectNodeContents(label);
+            const text = range.getBoundingClientRect();
+            return text.width > 0 && text.left >= bounds.left - 1 && text.right <= bounds.right + 1;
+          });
+        });
+        const tracks = [...el.querySelectorAll('.rank-bar')].map((bar) => bar.getBoundingClientRect());
+        const bars = tracks.length === 6 && tracks.every((track) =>
+          track.width >= 24 && Math.abs(track.width - tracks[0].width) <= 1 && Math.abs(track.left - tracks[0].left) <= 1);
+        return { fits, bars, scaled };
+      }, scale);
+      const snapshot = await ranks.ariaSnapshot();
+      if (!state.scaled || !state.fits || !state.bars || !notes.every((note) => snapshot.includes(note))) fail(`Today rank notes or bars are missing, misaligned, or clipped at ${width}px and ${scale * 100}% text`);
+      else pass(`Today shows all rank explanations and aligned bars at ${width}px and ${scale * 100}% text`);
+      const last = ranks.getByText('never asked', { exact: true });
+      if (await last.isVisible()) {
+        await last.scrollIntoViewIfNeeded();
+        const reachable = await last.evaluate((el) => {
+          const box = el.getBoundingClientRect();
+          const scroll = el.closest('.scroll-box').getBoundingClientRect();
+          const dock = document.querySelector('.dock').getBoundingClientRect();
+          return box.top >= scroll.top - 1 && box.bottom <= Math.min(scroll.bottom, dock.top) + 1;
+        });
+        if (!reachable) fail(`Today cannot scroll to the last rank explanation at ${width}px`);
+      }
+      await assertPageFixed(tab, 'Today rank explanations');
+    }
+    await context.close();
+  }
+
   /* New cards count toward the daily goal even when another card is due. */
   for (const hasDue of [false, true]) {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
