@@ -152,14 +152,14 @@ window.MX.ruleImperfect = [
   {
     q: "Eran las tres cuando salimos",
     sub: "Why is the first verb imperfect?",
-    a: "Time and age in the past are always imperfect",
+    a: "It gives the background time for our departure",
     opts: [
-      "Time and age in the past are always imperfect",
+      "It gives the background time for our departure",
       "Because ser is irregular in the preterite",
       "Because the sentence has two verbs",
       "Because it happened long ago",
     ],
-    why: "The clock is the backdrop, not the event. Salimos is what actually happened.",
+    why: "Eran las tres sets the scene for salimos. In La reunión fue a las tres, the preterite places the meeting itself at three.",
   },
   {
     q: "Yo cocinaba cuando alguien tocó la puerta",
