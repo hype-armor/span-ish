@@ -1325,6 +1325,42 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The result reports this mission's longest streak, not the total or a prior best. */
+  {
+    const context = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
+    await tab.getByRole('button', { name: /^Reconocimiento/ }).click();
+    const answers = await tab.evaluate(() => Object.fromEntries(window.MX.mexicanismos.map((row) => [row.en, row.mx])));
+    for (const [pattern, score, combo] of [
+      [[true, true, true, true, true, true], '6 of 6', '6'],
+      [[true, true, false, true, true, false], '4 of 6', '2'],
+    ]) {
+      for (const [i, right] of pattern.entries()) {
+        const prompt = await tab.locator('.prompt').textContent();
+        if (!answers[prompt]) throw new Error(`missing La Calle answer for ${prompt}`);
+        const input = tab.locator('.answer-input');
+        await input.fill(right ? answers[prompt] : 'zzzz');
+        await input.press('Enter');
+        await tab.getByRole('button', { name: i === pattern.length - 1 ? 'See results' : 'Next', exact: true }).click();
+      }
+      await tab.setViewportSize({ width: 280, height: 600 });
+      const streak = tab.locator('.tally-cell').filter({ has: tab.getByText('most correct in a row', { exact: true }) });
+      if (await streak.count() !== 1 || await streak.locator('.tally-n').textContent() !== combo ||
+          await tab.locator('#mission-result-score').textContent() !== score) fail(`results do not distinguish ${combo} in a row from ${score}`);
+      else pass(`results distinguish ${combo} in a row from ${score}`);
+      await assertCardFits(tab, `the La Calle result for ${score} at 280×600`);
+      if (combo === '6') {
+        await tab.setViewportSize({ width: 360, height: 640 });
+        await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
+      }
+    }
+    await context.close();
+  }
+
   /* The seeded Arena run packs several long labels onto a narrow report. */
   {
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' });
@@ -1366,6 +1402,16 @@ async function assertScrolls(page, where) {
     await tab.keyboard.press('Tab');
     if (!await button.evaluate((el) => document.activeElement === el)) fail('the seeded Arena results footer is not keyboard reachable');
     await assertPageFixed(tab, 'the seeded Arena results');
+    for (const [width, height] of [[568, 320], [740, 360]]) {
+      await tab.setViewportSize({ width, height });
+      const lines = await tab.locator('.tally-streak .tally-l').evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      });
+      if (lines !== 1) fail(`the result streak adds unnecessary lines at ${width}×${height}`);
+      else pass(`the result streak fits on one line at ${width}×${height}`);
+    }
     await context.close();
   }
 
