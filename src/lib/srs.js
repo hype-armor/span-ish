@@ -105,13 +105,8 @@ export function buildRound(cards, size, items, now) {
   return round;
 }
 
-/* A boss is built out of the items that have actually been beating you:
- * most lapses first, then lowest ease, then whatever is most overdue. Unseen
- * material is excluded — a boss made of cards you have never met is not a
- * reckoning with anything, it is just a long round.
- *
- * Falls back to a normal round when there is not enough history yet, which is
- * what makes the first boss in a region playable at all. */
+/* Rank seen cards by a weighted score for lapses, low ease, and lateness.
+ * If there are not enough seen cards, fill the remaining slots from the pool. */
 export function bossRound(cards, size, items, now) {
   const known = cards.filter((c) => items[c.id]);
   const scored = known
