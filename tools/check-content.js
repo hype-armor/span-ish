@@ -209,6 +209,11 @@ requireFields("vowels", ["l", "s", "w", "g"]);
 requireUnique("vowels", "the letter", (r) => r.l);
 requireFields("consonants", ["l", "r", "w"]);
 requireUnique("consonants", "the letter", (r) => r.l);
+if (Array.isArray(MX.consonants)) {
+  for (const { l, n } of MX.consonants) {
+    if (n !== undefined && (typeof n !== "string" || !n.trim())) fail("consonants", `"${l}" needs a non-empty note when specified`);
+  }
+}
 requireFields("xSounds", ["w", "s", "ex", "n"]);
 requireUnique("xSounds", "the sound", (r) => r.s);
 requireFields("stressRules", ["cond", "rule", "ex"], { min: 3 });

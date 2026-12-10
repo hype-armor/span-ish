@@ -155,7 +155,7 @@ function soundDeck() {
     id: "snd:" + c.l, kind: "mc", mod: "sound",
     q: c.l, sub: "How is it pronounced in Mexico?", a: c.r,
     opts: shuffle([c.r, ...sample(consonants.filter((o) => o.r !== c.r && o.l !== "x"), 3).map((o) => o.r)]),
-    why: "As in " + c.w + ".",
+    why: `As in ${c.w}.${c.n ? ` ${c.n}` : ""}`,
   }));
 
   const xCards = xSounds.map((x) => ({

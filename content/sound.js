@@ -15,7 +15,12 @@ window.MX.vowels = [
 ];
 
 window.MX.consonants = [
-  { l: "h", r: "Silent. Always.", w: "hola, hombre, hasta" },
+  {
+    l: "h",
+    r: "Usually silent",
+    w: "hola, hombre, hasta",
+    n: "Some loanwords, such as hámster, can have an audible h.",
+  },
   { l: "j", r: "A rasped h, softer in Mexico than in Spain", w: "jamón, trabajo, hijo" },
   { l: "g", r: "The same rasp before e and i; a hard g everywhere else", w: "gente, gigante, gato" },
   { l: "ll / y", r: "English y — no Argentine 'sh'", w: "llamar, calle, yo" },

@@ -372,7 +372,7 @@ export const CODEX = {
           {consonants.map((c) => (
             <tr key={c.l}>
               <td className="key" style={{ fontSize: 15 }}>{c.l}</td>
-              <td>{c.r}</td>
+              <td>{c.r}{c.n && `. ${c.n}`}</td>
               <td className="dim">
                 <span className="row-flex">{c.w}<Speak text={c.w} speak={speak} label={`Play ${c.l} examples`} /></span>
               </td>
