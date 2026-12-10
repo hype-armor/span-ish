@@ -2463,6 +2463,66 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A past purpose and a present aim can call for different subjunctive forms. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.purposeSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.purposeSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const cue = 'The goal was for you to know it then, not now.';
+    const cases = [
+      ['bs:para-que', 'Te lo dije para que lo ', cue, ['sepas', 'supieras'], 'supieras', 'good'],
+      ['bs:para-que', 'Te lo dije para que lo ', cue, ['sepas', 'supieras'], 'sepas', 'bad'],
+      ['si:dinero', 'Si ', 'Which form after si?', ['tendría', 'tuviera'], 'tuviera', 'good'],
+      ['bs:queria-llegar', 'Quería que ', 'quería que · the main verb is in the past', ['llegaras', 'llegues'], 'llegaras', 'good'],
+    ];
+    for (const [id, start, expectedCue, options, guess, verdict] of cases) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+      const stage = tab.locator('.stage-btn[data-mode="ambush"]');
+      const size = Number(await stage.locator('.stage-size').textContent());
+      await tab.evaluate(async ({ id, size }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('subjunctive', 'ambush'), size, {}, Date.now());
+          if (first?.id === id) { Math.random = rng(seed); return; }
+        }
+        throw new Error(`cannot draw saved subjunctive card ${id}`);
+      }, { id, size });
+      await stage.click();
+      const mission = tab.locator('.mission.mode-ambush');
+      const instruction = mission.locator('.prompt-sub');
+      const choices = mission.locator('.ambush-opt');
+      if (!(await mission.locator('.prompt').textContent()).startsWith(start) || !await instruction.isVisible() ||
+          await instruction.textContent() !== expectedCue || (await choices.allTextContents()).sort().join('|') !== options.join('|')) {
+        fail(`the ${id} drill lacks the expected context or either original choice`);
+      }
+      await assertCardFits(tab, `the ${id} prompt at 280×600`);
+      await choices.getByText(guess, { exact: true }).click();
+      if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${id} graded ${guess} incorrectly`);
+      else pass(`${id} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} in the stated context`);
+      const why = await mission.locator('.feedback .why').textContent();
+      if (id === 'bs:para-que') {
+        if (!why.includes('Supieras fits a purpose framed in the past. Sepas can fit when the speaker wants you to know it now.')) {
+          fail('the para que feedback does not distinguish past purpose from present aim');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.purposeSpeech)).join('|') !== 'Te lo dije para que lo supieras.') fail('the para que card requests different speech');
+      } else if (id === 'bs:queria-llegar' && !why.includes('A past main verb pulls the subjunctive back with it.')) {
+        fail('the other backshift card lost its fallback explanation');
+      }
+    }
+    await context.close();
+  }
+
   /* The standalone porque trigger asks about a reason presented as true. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

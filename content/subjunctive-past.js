@@ -81,14 +81,18 @@ window.MX.siClauses = [
   { id: "terminar", s: "Si ___ el trabajo hoy, mañana descansaríamos.", sub: "termináramos", cond: "terminaríamos", t: "If we finished the work today, we'd rest tomorrow." },
 ];
 
-/* The same triggers as the present-tense table, pulled back into the past.
-   The wrong answer is the present subjunctive, which is the real error. */
+/* Practice the imperfect subjunctive in past contexts. Contrast it with the
+   present form of the same verb. */
 window.MX.backshift = [
   { id: "queria-llegar", trig: "quería que", s: "Quería que ___ temprano.", past: "llegaras", present: "llegues", t: "I wanted you to arrive early." },
   { id: "esperaba-venir", trig: "esperaba que", s: "Esperaba que ___ a la fiesta.", past: "viniera", present: "venga", t: "I was hoping he'd come to the party." },
   { id: "era-importante", trig: "era importante que", s: "Era importante que lo ___.", past: "hicieras", present: "hagas", t: "It was important that you do it." },
   { id: "dudaba", trig: "dudaba que", s: "Dudaba que ___ verdad.", past: "fuera", present: "sea", t: "I doubted it was true." },
-  { id: "para-que", trig: "para que", s: "Te lo dije para que lo ___.", past: "supieras", present: "sepas", t: "I told you so that you'd know." },
+  {
+    id: "para-que", trig: "para que", s: "Te lo dije para que lo ___.", past: "supieras", present: "sepas", t: "I told you so that you'd know.",
+    cue: "The goal was for you to know it then, not now.",
+    why: "Supieras fits a purpose framed in the past. Sepas can fit when the speaker wants you to know it now.",
+  },
   { id: "no-creia", trig: "no creía que", s: "No creía que ___ hacerlo.", past: "pudiera", present: "pueda", t: "I didn't think he could do it." },
   { id: "me-alegro", trig: "me alegró que", s: "Me alegró que ___ ahí.", past: "estuvieras", present: "estés", t: "I was glad you were there." },
   { id: "antes-de-que", trig: "antes de que", s: "Se fue antes de que ___.", past: "salieras", present: "salgas", t: "He left before you went out." },
