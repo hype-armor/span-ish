@@ -14,7 +14,7 @@ window.MX.mexicanismos = [
   { mx: "jugo", sp: "zumo", en: "juice", n: "Zumo is essentially unknown here." },
   { mx: "platicar", sp: "charlar", en: "to chat", n: "The noun is la plática." },
   { mx: "rentar", sp: "alquilar", en: "to rent", n: "Borrowed from English, and fully standard." },
-  { mx: "boleto", sp: "billete", en: "ticket", n: "Billete means a banknote in Mexico." },
+  { mx: "boleto", sp: "billete", en: "bus ticket", n: "In Mexico, use boleto for a bus ticket. Billete there commonly means a banknote." },
   { mx: "popote", sp: "pajita", en: "drinking straw", n: "From Nahuatl popotl." },
   { mx: "chamba", sp: "curro", en: "job, work", n: "Chambear is the verb. Informal but everywhere." },
   { mx: "checar", sp: "comprobar", en: "to check", n: "From English 'check'. Checa esto." },

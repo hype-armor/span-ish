@@ -3198,7 +3198,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* La Calle accepts Mexican alternatives without marking them as misspellings. */
+  /* La Calle gives ticket context and accepts Mexican alternatives without spelling warnings. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -3218,6 +3218,11 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'The swaps', exact: true }).click();
     const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: /cell phone/ }) });
     if (!(await row.textContent()).includes("Often clipped to 'cel'")) fail('the La Calle Codex no longer teaches cel');
+    const ticketNote = 'In Mexico, use boleto for a bus ticket. Billete there commonly means a banknote.';
+    const ticket = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play boleto', exact: true }) });
+    const ticketCells = await ticket.getByRole('cell').allTextContents();
+    if (ticketCells.slice(1).join('|') !== `billete|bus ticket|${ticketNote}`) fail('the La Calle Codex does not describe the bus ticket contrast');
+    else pass('the La Calle Codex distinguishes the bus ticket and banknote meanings');
     for (const [canon, prompt, guess, verdict] of [
       ['celular', 'cell phone', 'cel', 'good'],
       ['celular', 'cell phone', 'celular', 'good'],
@@ -3225,6 +3230,9 @@ async function assertScrolls(page, where) {
       ['estacionarse', 'to park', 'estacionar', 'good'],
       ['estacionarse', 'to park', 'estacionarse', 'good'],
       ['estacionarse', 'to park', 'aparcar', 'bad'],
+      ['boleto', 'bus ticket', 'boleto', 'good'],
+      ['boleto', 'bus ticket', 'entrada', 'bad'],
+      ['boleto', 'bus ticket', 'billete', 'bad'],
     ]) {
       await openRegion();
       await tab.evaluate(async (word) => {
@@ -3237,6 +3245,10 @@ async function assertScrolls(page, where) {
       await tab.click('.stage-btn[data-mode="plain"]');
       const mission = tab.locator('.mission');
       const input = mission.locator('.answer-input');
+      if (canon === 'boleto') {
+        if (await mission.locator('.prompt').textContent() !== prompt) fail('the boleto card does not specify a bus ticket before the answer');
+        await assertCardFits(tab, 'the La Calle bus ticket question at 280×600');
+      }
       await input.fill(guess);
       await input.press('Enter');
       const feedback = mission.locator(`.verdict-${verdict}`);
@@ -3252,6 +3264,13 @@ async function assertScrolls(page, where) {
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the parking card does not request its canonical audio');
         await assertCardFits(tab, 'the La Calle parking feedback at 280×600');
+      } else if (canon === 'boleto') {
+        if (await mission.locator('.feedback .why').textContent() !== `Spain says billete. ${ticketNote}`) {
+          fail('the boleto feedback does not describe the bus ticket contrast');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the bus ticket card does not request its canonical audio');
+        await assertCardFits(tab, 'the La Calle bus ticket feedback at 280×600');
       }
     }
     await context.close();
