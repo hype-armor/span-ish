@@ -28,7 +28,7 @@ window.MX.periphrasis = [
     m: "to be —ing",
     ex: "Estoy comiendo.",
     t: "I'm eating.",
-    note: "Gerund: -ar → -ando, -er / -ir → -iendo.",
+    note: "Usual gerund endings: -ar → -ando; -er and -ir → -iendo, as in comiendo and viviendo. The verb ir is an exception: ir → yendo.",
     conf: ["andar + gerund", "llevar + time + gerund"]
   },
   {

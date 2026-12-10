@@ -73,7 +73,7 @@ function rulesDeck() {
   }));
 
   const verbEndingCards = ruleVerbEndings.map((r) => ({
-    id: "rul:ve:" + r.q, kind: "mc", mod: "rules",
+    id: "rul:ve:" + (r.key ?? r.q), kind: "mc", mod: "rules",
     q: r.q, sub: "Which ending?", a: r.a,
     opts: shuffle(ruleVerbEndings.map((o) => o.a)),
     why: r.why,
