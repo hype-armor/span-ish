@@ -283,8 +283,8 @@ retention target, which is still unstated. See Open questions.
 A missed card used to be appended to the same round. That is massed practice: the
 second attempt is answered out of short-term memory, so it mostly inflates the
 sense of knowing. The value of a miss is taken at the moment of feedback
-(Kornell, Hays & Bjork, 2009), and a miss already sets `due = now`, so the card
-returns in the next session regardless — the repeat was close to redundant.
+(Kornell, Hays & Bjork, 2009). When the round is recorded, a miss sets `due = now`.
+The card can return in another round without waiting, but the next draw is not guaranteed to include it.
 
 **Status:** removed. A mission now ends with a miss unresolved, which feels
 worse and is meant to. Mission size is the lever that was moved instead: a run

@@ -1418,6 +1418,51 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A miss is due after results, not after closing and reopening the app. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
+    // The minimum roll draws the first card, car, in the fresh and retry pools.
+    await tab.evaluate(() => { Math.random = () => 0; });
+    const stage = tab.getByRole('button', { name: /^Reconocimiento/ });
+    const size = Number(await stage.locator('.stage-size').textContent());
+    await stage.click();
+    const answers = await tab.evaluate(() => Object.fromEntries(window.MX.mexicanismos.map((row) => [row.en, row.mx])));
+    const prompt = tab.locator('.mission .prompt');
+    const input = tab.locator('.mission .answer-input');
+    const schedule = tab.locator('.mission .feedback .sched');
+    for (let i = 0; i < size; i++) {
+      const word = await prompt.textContent();
+      if ((word === 'car') !== (i === 0)) fail('the La Calle fixture did not draw car only on the first card');
+      await input.fill(i === 0 ? 'zzzz' : answers[word]);
+      await input.press('Enter');
+      if (i === 0) {
+        if (await schedule.textContent() !== 'Due for review when you finish this round') fail('the miss feedback gives the wrong review time');
+        else pass('the miss feedback says review is due at the end of the round');
+        if (await tab.evaluate(() => !!JSON.parse(localStorage.getItem('mx-pwa:mx:progress'))?.items?.['mex:carro'])) {
+          fail('the miss was saved before the round ended');
+        }
+        await assertCardFits(tab, 'the La Calle miss feedback at 280×600');
+      } else if (i === 1) {
+        if (await schedule.textContent() !== 'Scheduled again in 3 days') fail('the first correct answer no longer shows the 3-day interval');
+        else pass('the first correct answer still shows the 3-day interval');
+      }
+      await tab.getByRole('button', { name: i === size - 1 ? 'See results' : 'Next', exact: true }).click();
+    }
+    if (!await tab.getByText('Reset and due now', { exact: true }).isVisible()) fail('results do not report the missed card as due now');
+    await tab.waitForFunction(() => !!JSON.parse(localStorage.getItem('mx-pwa:mx:progress'))?.items?.['mex:carro']);
+    const review = await tab.evaluate(() => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).items['mex:carro']);
+    if (review.interval !== 0 || review.due !== review.last || review.wrong !== 1) fail('the miss did not save as due at the time of recording');
+    await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
+    if (await prompt.textContent() !== 'car') fail('a due card cannot be drawn again in the same session with the fixed roll');
+    else pass('the missed card can return immediately in a new round');
+    await context.close();
+  }
+
   /* The seeded Arena run packs several long labels onto a narrow report. */
   {
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' });

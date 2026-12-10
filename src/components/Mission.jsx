@@ -83,10 +83,9 @@ const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
  * that is the part with evidence behind it (docs/learning-design.md). The
  * modes change what is at stake around it, never that.
  *
- * A missed card is not shown again inside the mission. Re-testing within a
- * session is massed practice: the second attempt comes out of short-term
- * memory and mostly inflates your sense of knowing. A miss sets the card due
- * immediately, so it returns in the next session regardless.
+ * A missed card is not shown again inside the mission. When the round is
+ * recorded, a miss becomes due for review. It can be drawn again without
+ * waiting, but the next round does not have to include it.
  */
 export function Mission({ region, stage, progress, onFinish, onExit, motion, canvasRef }) {
   const speak = useSpeech({ cancelOnUnmount: true });
@@ -542,7 +541,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                 <div className="sched">
                   {verdict === "right"
                     ? `Scheduled again in ${nextIn}${nextIn === 1 ? " day" : " days"}`
-                    : "Due again in your next session"}
+                    : "Due for review when you finish this round"}
                 </div>
               </div>
             )}
