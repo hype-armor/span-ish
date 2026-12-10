@@ -12,7 +12,7 @@ window.MX.genderEndings = [
   { end: "-umbre", g: "f", ex: "la costumbre, la cumbre" },
   { end: "-a (default)", g: "f", ex: "la casa, la mesa" },
   { end: "-o (default)", g: "m", ex: "el libro, el trabajo" },
-  { end: "-or", g: "m", ex: "el color, el doctor" },
+  { end: "-or", g: "m", tendency: true, ex: "el color, el doctor; but la flor, la labor" },
   { end: "-ma (from Greek)", g: "m", ex: "el problema, el sistema, el idioma" },
   { end: "-aje", g: "m", ex: "el viaje, el paisaje" }
 ];

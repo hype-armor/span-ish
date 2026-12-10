@@ -54,7 +54,7 @@ function rulesDeck() {
 
   const genderRuleCards = genderEndings.map((r) => ({
     id: "rul:gen:" + r.end, kind: "mc", mod: "rules",
-    q: r.end, sub: "Which article does the rule give?",
+    q: r.end, sub: r.tendency ? "Which article usually goes with this ending?" : "Which article does the rule give?",
     a: r.g === "f" ? "la" : "el", opts: ["el", "la"],
     why: r.ex + ".",
   }));

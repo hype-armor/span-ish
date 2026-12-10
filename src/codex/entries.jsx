@@ -209,7 +209,7 @@ export const CODEX = {
           {genderEndings.map((r) => (
             <tr key={r.end}>
               <td className="mono term">{r.end}</td>
-              <td className="key">{r.g === "f" ? "la" : "el"}</td>
+              <td className="key">{r.tendency && "usually "}{r.g === "f" ? "la" : "el"}</td>
               <td className="dim">{r.ex}</td>
               </tr>
             ))}
@@ -879,7 +879,7 @@ export const CODEX = {
                 <div className="row-flex" style={{ justifyContent: "space-between" }}>
                   <span className="card-k mono" style={{ fontSize: 14 }}>{e.end}</span>
                   <span className={"pill " + (e.g === "f" ? "pill-acc" : "pill-pri")}>
-                    {e.g === "f" ? "la" : "el"}
+                    {e.tendency && "usually "}{e.g === "f" ? "la" : "el"}
                   </span>
                 </div>
                 <div className="card-x mono">{e.ex}</div>
