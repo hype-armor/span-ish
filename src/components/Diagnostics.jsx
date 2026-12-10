@@ -87,7 +87,7 @@ function ScheduleDiagnostics({ progress }) {
                 <td className="key">{LABELS[b.band] || b.band}</td>
                 <td className="dim">{b.total}</td>
                 <td className="mono term" style={{
-                  color: b.total < MIN_REVIEWS_TO_READ ? "var(--faint)"
+                  color: b.total < MIN_REVIEWS_TO_READ ? "var(--muted)"
                     : b.rate >= 85 ? "var(--good)"
                     : b.rate >= 70 ? "var(--primary)"
                     : "var(--bad)",
