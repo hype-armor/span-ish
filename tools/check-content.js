@@ -366,6 +366,14 @@ requireUnique("mexicanismos", "the Mexican word", (r) => r.mx);
 requireFields("connectors", ["p", "m", "u"], { min: 4 });
 requireUnique("connectors", "the phrase", (r) => r.p);
 checkConf("connectors", (r) => r.p);
+for (const { p, audioForms } of MX.connectors || []) {
+  if (audioForms === undefined) continue;
+  if (!Array.isArray(audioForms) || audioForms.length < 2 ||
+      audioForms.some((form) => typeof form !== "string" || !form || form !== form.trim()) ||
+      new Set(audioForms).size !== audioForms.length) {
+    fail("connectors", `"${p}" needs at least two distinct, non-empty audio forms when audioForms is present`);
+  }
+}
 
 /* Rules deck. The four-option drills need four distinct values to draw from. */
 requireFields("ruleGenderExceptions", ["q", "a", "why"]);

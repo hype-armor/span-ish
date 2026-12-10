@@ -2223,6 +2223,57 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Each spoken form has its own control in the shared connector row. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.connectorSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.connectorSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Plática")) .node');
+    await tab.click('.codex-link');
+    const pues = tab.getByRole('button', { name: 'Play pues', exact: true });
+    const pos = tab.getByRole('button', { name: 'Play pos', exact: true });
+    const row = tab.getByRole('row').filter({ has: pues });
+    if (await row.count() !== 1 || await row.getByRole('button').count() !== 2 ||
+        await row.getByRole('button', { name: 'Play pos', exact: true }).count() !== 1 ||
+        await row.getByRole('cell', { name: 'well', exact: true }).count() !== 1) {
+      fail('the connector row does not offer separate pues and pos controls with a shared definition');
+    } else {
+      await pues.scrollIntoViewIfNeeded();
+      const fit = await row.getByRole('button').evaluateAll((buttons) => buttons.every((button) => {
+        const rect = button.getBoundingClientRect();
+        const cell = button.closest('td').getBoundingClientRect();
+        const wrapper = button.closest('.tablewrap').getBoundingClientRect();
+        return rect.left >= Math.max(cell.left, wrapper.left) && rect.right <= Math.min(cell.right, wrapper.right) &&
+          rect.top >= cell.top && rect.bottom <= cell.bottom;
+      }));
+      if (!fit) fail('a pues or pos playback control clips in the Codex at 280px');
+      await pues.press('Enter');
+      await pos.click();
+    }
+    const deHecho = tab.getByRole('button', { name: 'Play de hecho', exact: true });
+    if (await tab.getByRole('row').filter({ has: deHecho }).getByRole('button').count() !== 1) {
+      fail('the de hecho row no longer has one playback control');
+    } else await deHecho.click();
+    const requests = await tab.evaluate(() => window.connectorSpeech);
+    if (requests.join('|') !== 'pues|pos|de hecho') fail(`unexpected connector playback: ${requests.join(' | ')}`);
+    else pass('the Codex requests pues, pos, and de hecho separately');
+    const unchanged = await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const card = poolFor('connectors', 'plain').find((card) => card.id === 'con:pues / pos');
+      return card?.a === 'well' && card.audio === 'pues / pos';
+    });
+    if (!unchanged) fail('separate Codex playback changed the connector drill');
+    else pass('the connector drill keeps the same card ID, answer, and speech text');
+    await context.close();
+  }
+
   /* La Plática teaches both meanings of ahorita without changing its card ID. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 } });

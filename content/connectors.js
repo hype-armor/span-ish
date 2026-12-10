@@ -51,6 +51,7 @@ window.MX.connectors = [
   },
   {
     p: "pues / pos",
+    audioForms: ["pues", "pos"],
     m: "well",
     u: "Universal sentence starter, often clipped to 'pos'.",
     conf: ["este…", "entonces"]
