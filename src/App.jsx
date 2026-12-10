@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "./react.js";
-import { useSpeech } from "./lib/speech.js";
 import { record as recordItem, summarise, tallyReview } from "./lib/srs.js";
 import { ALL_IDS, ALL_ID_SET } from "./lib/decks.js";
 import { normalise } from "./lib/progress.js";
@@ -42,7 +41,6 @@ export function App() {
   const theme = manualTheme ?? systemTheme;
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState({ at: "map" });
-  const speak = useSpeech();
 
   const canvasRef = useRef(null);
   const progressRef = useRef(progress);
@@ -280,7 +278,6 @@ export function App() {
           {view.at === "codex" && region && (
             <CodexScreen
               region={region}
-              speak={speak}
               onExit={() => setView({ at: "region", region: region.id })}
             />
           )}

@@ -3715,8 +3715,13 @@ async function assertScrolls(page, where) {
       window.activeLessonSpeech = null;
       window.lessonCancels = 0;
       window.speechSynthesis.speak = (utterance) => {
-        window.activeLessonSpeech = utterance.text;
+        window.activeLessonSpeech = utterance;
         window.lessonSpeech.push(utterance.text);
+      };
+      window.finishLessonSpeech = () => {
+        const utterance = window.activeLessonSpeech;
+        window.activeLessonSpeech = null;
+        utterance?.onend?.();
       };
       window.speechSynthesis.cancel = () => {
         window.activeLessonSpeech = null;
@@ -3830,7 +3835,7 @@ async function assertScrolls(page, where) {
     await tab.waitForFunction((count) => window.lessonSpeech.length > count, before);
     pass('dictation still requests lesson audio with game sounds off');
     const play = playDictation(tab);
-    const speech = () => tab.evaluate(() => ({ active: window.activeLessonSpeech, requests: window.lessonSpeech.length, cancels: window.lessonCancels }));
+    const speech = () => tab.evaluate(() => ({ active: window.activeLessonSpeech?.text ?? null, requests: window.lessonSpeech.length, cancels: window.lessonCancels }));
     const beforeReplay = await speech();
     await play.click();
     const replay = await speech();
@@ -3875,10 +3880,16 @@ async function assertScrolls(page, where) {
       const before = await speech();
       await example.press('Enter');
       const after = await speech();
-      if (after.active !== expected || after.requests !== before.requests + 1) fail(`${label} does not request its original audio`);
-      else pass(`${label} requests its original audio`);
+      if (after.active !== expected || after.requests !== before.requests + 1 || after.cancels !== before.cancels + 1) {
+        fail(`${label} does not request its original audio and replace the previous request`);
+      } else pass(`${label} requests its original audio`);
     }
+    const beforeChapter = await speech();
     await tab.getByRole('button', { name: 'Five vowels', exact: true }).click();
+    const afterChapter = await speech();
+    if (afterChapter.active !== beforeChapter.active || afterChapter.cancels !== beforeChapter.cancels || afterChapter.requests !== beforeChapter.requests) {
+      fail('moving to another Codex chapter interrupted example audio');
+    } else pass('moving to another Codex chapter preserves example audio');
     const casa = tab.getByRole('button', { name: 'Play casa', exact: true });
     if (await casa.count() !== 1) fail('Five vowels lost the Play casa name');
     const beforeCasa = await speech();
@@ -3886,13 +3897,52 @@ async function assertScrolls(page, where) {
     const codex = await speech();
     if (codex.active !== 'casa' || codex.requests !== beforeCasa.requests + 1) fail('Play casa does not request its original audio');
     else pass('Play casa keeps its name and requests its original audio');
-    await tab.getByRole('button', { name: 'Back to the region', exact: true }).click();
+    const exitCodex = async () => {
+      await tab.getByRole('button', { name: 'Back to the region', exact: true }).click();
+      await tab.waitForSelector('.region-screen');
+    };
+    await exitCodex();
+    const afterCodex = await speech();
+    if (afterCodex.active || afterCodex.cancels !== codex.cancels + 1) fail('leaving the Codex did not cancel its active speech exactly once');
+    else pass('leaving the Codex cancels its active speech');
+    await ear.click();
+    await play.waitFor();
+    const firstMission = await speech();
+    if (firstMission.active || firstMission.requests !== afterCodex.requests || firstMission.cancels !== afterCodex.cancels) {
+      fail('the first By Ear card did not start with an empty speech queue after leaving the Codex');
+    }
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    await tab.waitForSelector('.region-screen');
+
+    // Native speech not started by either hook must survive both silent exits.
+    await tab.evaluate(() => window.speechSynthesis.speak(new SpeechSynthesisUtterance('unowned speech')));
+    const unrelated = await speech();
+    await tab.locator('.codex-link').click();
+    await exitCodex();
     await ear.click();
     await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
     await tab.waitForSelector('.region-screen');
-    const afterCodex = await speech();
-    if (!codex.active || afterCodex.active !== codex.active || afterCodex.cancels !== codex.cancels) fail('leaving a silent mission interrupted Codex audio');
-    else pass('leaving a silent mission does not cancel unrelated Codex audio');
+    const afterSilent = await speech();
+    if (afterSilent.active !== unrelated.active || afterSilent.cancels !== unrelated.cancels || afterSilent.requests !== unrelated.requests) {
+      fail('a silent Codex or mission exit canceled or changed unrelated speech');
+    } else pass('silent Codex and mission exits do not cancel unrelated speech');
+
+    await tab.locator('.codex-link').click();
+    await casa.click();
+    await tab.evaluate(() => window.finishLessonSpeech());
+    const ended = await speech();
+    await exitCodex();
+    if ((await speech()).cancels !== ended.cancels) fail('leaving the Codex canceled speech that had already finished');
+    else pass('leaving the Codex does not cancel finished speech');
+
+    await tab.locator('.codex-link').click();
+    await casa.click();
+    const beforeDock = await speech();
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.locator('.codex').waitFor({ state: 'hidden' });
+    const afterDock = await speech();
+    if (afterDock.active || afterDock.cancels !== beforeDock.cancels + 1) fail('opening Lab did not cancel active Codex speech exactly once');
+    else pass('opening Lab cancels active Codex speech');
     await context.close();
   }
 
