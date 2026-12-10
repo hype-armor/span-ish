@@ -23,7 +23,7 @@ window.MX.mexicanismos = [
   { mx: "banqueta", sp: "acera", en: "sidewalk", n: "Elsewhere banqueta means a stool." },
   { mx: "elote", sp: "mazorca", en: "corn on the cob", n: "Nahuatl. Esquites is the same corn in a cup." },
   { mx: "chamarra", sp: "chaqueta", en: "jacket", n: "Chaqueta is vulgar slang in Mexico — avoid it." },
-  { mx: "estacionarse", sp: "aparcar", en: "to park", n: "El estacionamiento is the parking lot." },
+  { mx: "estacionarse", alts: ["estacionar"], sp: "aparcar", en: "to park", n: "Say estacionar el carro (park the car) or estacionarse aquí (park here). El estacionamiento is the parking lot." },
   {
     mx: "traer",
     sp: "llevar encima",
