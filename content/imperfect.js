@@ -61,8 +61,8 @@ window.MX.aspectContrasts = [
     sents: [{ s: "Mientras ___ la cena, sonó el teléfono.", pret: "preparé", imp: "preparaba", t: "While I was making dinner, the phone rang." }],
   },
   {
-    id: "cuando-nino", cue: "cuando era niño", mood: "imp",
-    sents: [{ s: "Cuando era niño ___ mucho miedo a los perros.", pret: "tuve", imp: "tenía", t: "As a child I was very afraid of dogs." }],
+    id: "cuando-nino", cue: "the fear was already there when the puppy arrived", mood: "imp",
+    sents: [{ s: "De niño, ya ___ mucho miedo a los perros cuando llegó el cachorro.", pret: "tuve", imp: "tenía", t: "As a kid, I was already very afraid of dogs when the puppy arrived." }],
   },
   {
     id: "dos-veces", cue: "dos veces", mood: "pret",

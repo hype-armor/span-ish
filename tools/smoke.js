@@ -2520,6 +2520,61 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The childhood fear is already present when the puppy arrives. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.aspectSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.aspectSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const cases = [
+      ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tenía', 'good'],
+      ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tuve', 'bad'],
+      ['dos-veces', '', 'a Oaxaca dos veces el año pasado.', ['fui', 'iba'], 'fui', 'good'],
+    ];
+    for (const [id, start, end, options, guess, verdict] of cases) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+      const stage = tab.locator('.stage-btn[data-mode="ambush"]');
+      const size = Number(await stage.locator('.stage-size').textContent());
+      await tab.evaluate(async ({ id, size }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('past', 'ambush'), size, {}, Date.now());
+          if (first?.id === `asp:${id}`) { Math.random = rng(seed); return; }
+        }
+        throw new Error(`cannot draw saved aspect card ${id}`);
+      }, { id, size });
+      await stage.click();
+      const mission = tab.locator('.mission.mode-ambush');
+      const sentence = await mission.locator('.prompt').textContent();
+      const choices = mission.locator('.ambush-opt');
+      if (!sentence.startsWith(start) || !sentence.endsWith(end) || (await choices.allTextContents()).sort().join('|') !== options.join('|')) {
+        fail(`the aspect card ${id} lacks its intended context or either original choice`);
+      }
+      await assertCardFits(tab, `the ${id} aspect prompt at 280×600`);
+      await choices.getByText(guess, { exact: true }).click();
+      if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${id} graded ${guess} incorrectly`);
+      else pass(`${id} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} in the stated context`);
+      if (id === 'cuando-nino') {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (!why.includes('the fear was already there when the puppy arrived') || !why.includes('so the imperfect')) {
+          fail('the childhood fear feedback does not explain the background reading');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}tenía ${end}`) fail('the childhood fear card requests the wrong sentence audio');
+      }
+    }
+    await context.close();
+  }
+
   /* Check the usual strong preterite endings and the j-stem and hacer exceptions. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
