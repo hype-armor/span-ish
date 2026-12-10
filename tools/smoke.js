@@ -3928,6 +3928,66 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The y in yo is a consonant; the final y in hoy is part of the vowel sound. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.ySpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.ySpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    };
+    const examples = 'llamar, calle, yo';
+    const cue = 'How do ll and consonant y, as in yo, sound in Mexico?';
+    const note = /consonant y, as in yo.*final y in hoy is i-like, in the same syllable as o/s;
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    const play = tab.getByRole('button', { name: 'Play ll / y examples', exact: true });
+    const row = tab.getByRole('row').filter({ has: play });
+    if (!note.test(await row.textContent())) fail('the consonants table does not distinguish consonant y from final y');
+    await play.click();
+    if ((await tab.evaluate(() => window.ySpeech)).join('|') !== examples) fail('the consonants table changed the ll / y speech examples');
+    await openRegion();
+    const selectCard = (mode, id) => tab.evaluate(async ({ mode, id }) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', mode);
+      const index = pool.findIndex((card) => card.id === id);
+      if (index < 0) throw new Error(`missing saved sound card ID: ${id}`);
+      Math.random = () => (index + 0.5) / pool.length;
+    }, { mode, id });
+    await selectCard('plain', 'snd:ll / y');
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== 'll / y' || await mission.locator('.prompt-sub').textContent() !== cue) {
+      fail('the ll / y drill does not specify the consonant use before the answer');
+    }
+    await assertCardFits(tab, 'the ll / y consonant question at 280×600');
+    await mission.locator('.opt').filter({ hasText: "English y — no Argentine 'sh'" }).click();
+    if (!await mission.locator('.verdict-good').count() || !note.test(await mission.locator('.feedback .why').textContent())) {
+      fail('the ll / y drill does not keep the keyed answer and explain the final y contrast');
+    } else pass('the ll / y lesson and drill contrast yo and hoy without changing the keyed answer');
+    await assertCardFits(tab, 'the ll / y feedback at 280×600');
+    await openRegion();
+    const sentence = 'Hace mucho calor hoy, ¿verdad?';
+    await selectCard('ear', `dics:${sentence}`);
+    await tab.locator('.stage-btn[data-mode="ear"]').click();
+    await mission.getByRole('button', { name: 'Play dictation', exact: true }).click();
+    const answer = mission.getByRole('textbox', { name: 'Your answer' });
+    await answer.fill(sentence);
+    await answer.press('Enter');
+    if (!await mission.locator('.verdict-good').count() || !(await tab.evaluate(() => window.ySpeech)).includes(sentence)) {
+      fail('By Ear no longer plays or accepts the hoy sentence');
+    } else pass('By Ear still plays and accepts the hoy sentence');
+    await context.close();
+  }
+
   /* Final consonant groups follow a different stress default from vowel + s. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
