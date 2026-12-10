@@ -301,6 +301,9 @@ requireBlank("subjunctiveSentences", (r) => r.sents);
   (r.sents || []).forEach((s, j) => {
     if (!s.ind || !s.sub) fail("subjunctiveSentences", `entry ${i} sentence ${j} needs both ind and sub forms`);
     if (s.ind === s.sub) fail("subjunctiveSentences", `entry ${i} sentence ${j} has identical ind and sub forms, so the card has no answer`);
+    if (s.cue !== undefined && (typeof s.cue !== "string" || !s.cue.trim())) {
+      fail("subjunctiveSentences", `entry ${i} sentence ${j} needs a non-empty cue when specified`);
+    }
   });
 });
 

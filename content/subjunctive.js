@@ -107,11 +107,18 @@ window.MX.subjunctiveSentences = [
     sents: [
       {
         s: "Cuando ___, me llamas.",
+        cue: "You haven’t arrived yet. Which form fits?",
         ind: "llegas",
         sub: "llegues",
         t: "When you get there, call me — it hasn't happened yet."
       },
-      { s: "Te aviso cuando ___ listo.", ind: "está", sub: "esté", t: "I'll let you know when it's ready." }
+      {
+        s: "Te aviso cuando ___ listo.",
+        cue: "The order is still being prepared. Which form fits?",
+        ind: "está",
+        sub: "esté",
+        t: "I'll let you know when it's ready."
+      }
     ]
   },
   {

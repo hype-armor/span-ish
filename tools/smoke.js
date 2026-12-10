@@ -2031,6 +2031,54 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Learners must see the future context before choosing the mood after cuando. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    for (const [key, ending, cue, answers, guess, verdict] of [
+      ['cuandofut', ', me llamas.', 'You haven’t arrived yet. Which form fits?', ['llegas', 'llegues'], 'llegues', 'good'],
+      ['cuandofut', ', me llamas.', 'You haven’t arrived yet. Which form fits?', ['llegas', 'llegues'], 'llegas', 'bad'],
+      ['cuandofut', 'listo.', 'The order is still being prepared. Which form fits?', ['está', 'esté'], 'esté', 'good'],
+      ['cuandofut', 'listo.', 'The order is still being prepared. Which form fits?', ['está', 'esté'], 'está', 'bad'],
+      ['cuandohab', 'a casa, siempre ceno.', 'Which form fits?', ['llego', 'llegue'], 'llego', 'good'],
+    ]) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+      await tab.evaluate(async ({ key, ending }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        // Preview the first draw with no review history, then replay the seed in the mission.
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('subjunctive', 'plain'), 6, {}, Date.now());
+          if (first?.id === 'ss:' + key && first.q.endsWith(ending)) {
+            Math.random = rng(seed);
+            return;
+          }
+        }
+        throw new Error(`cannot draw saved cuando card ${key} ending in ${ending}`);
+      }, { key, ending });
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      const prompt = mission.locator('.prompt');
+      const instruction = mission.locator('.prompt-sub');
+      const choices = mission.locator('.opt');
+      if (!(await prompt.textContent()).endsWith(ending) || await instruction.innerText() !== cue ||
+          !await instruction.isVisible() || await choices.count() !== 2 ||
+          (await Promise.all(answers.map((answer) => choices.filter({ hasText: answer }).count()))).some((count) => count !== 1)) {
+        fail(`${key} is missing its pre-answer cue, target sentence, or one of its two choices`);
+      }
+      if (key === 'cuandofut' && verdict === 'good') await assertCardFits(tab, `${guess} cue before answering at 280px`);
+      await choices.filter({ hasText: guess }).click();
+      if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${key} graded ${guess} incorrectly`);
+      else pass(`${key} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} with the intended context`);
+    }
+    await context.close();
+  }
+
   /* A completed event after después de que does not require the indicative. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
