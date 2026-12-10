@@ -2546,6 +2546,27 @@ async function assertScrolls(page, where) {
     if (!explainsFuture(await row.textContent())) fail('the Los Atajos Codex does not qualify the future-tense claim');
     else pass('the Los Atajos Codex distinguishes future plans from present guesses');
 
+    await tab.setViewportSize({ width: 280, height: 600 });
+    const term = tab.locator('.codex').getByRole('button', { name: 'infinitive', exact: true });
+    await tab.getByRole('button', { name: 'Back to the region', exact: true }).focus();
+    const termFocused = async () => await term.count() === 1 && await term.evaluate((el) => el === document.activeElement);
+    for (let i = 0; i < 4 && !await termFocused(); i++) await tab.keyboard.press('Tab');
+    if (!await termFocused()) fail('the infinitive definition is not reachable by Tab from the Los Atajos Codex');
+    else {
+      await tab.keyboard.press('Enter');
+      const dialog = tab.getByRole('dialog', { name: 'infinitive', exact: true });
+      await dialog.waitFor();
+      if (!await dialog.getByText('hablar, comer, vivir.', { exact: true }).isVisible() ||
+          !(await dialog.getByRole('region', { name: 'Definition', exact: true }).textContent()).includes('The unconjugated form of a verb')) {
+        fail('the Los Atajos infinitive button opens the wrong definition');
+      }
+      await tab.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+      if (!await termFocused()) fail('closing the infinitive definition does not restore keyboard focus');
+      else pass('the Los Atajos Codex opens the infinitive definition and restores keyboard focus');
+    }
+    await assertPageFixed(tab, 'the Los Atajos Codex at 280×600');
+    await tab.setViewportSize({ width: 320, height: 640 });
     await openRegion();
     await tab.evaluate(async () => {
       const { poolFor } = await import('./src/lib/decks.js');

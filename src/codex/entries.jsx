@@ -702,8 +702,8 @@ export const CODEX = {
       Body: ({ speak }) => (
         <>
           <Lede>
-            These helper-verb patterns are common in everyday Mexican Spanish. Use them to talk about
-            plans, recent actions, habits, and more. A bonus: Mexico prefers
+            These helper-verb patterns are common in everyday Mexican Spanish. Many use an infinitive,
+            such as <em>comer</em>, to talk about plans, recent actions, or habits. A bonus: Mexico prefers
             the simple past over the present perfect, so <em>ya comí</em> covers what Spain would say
             with <em>ya he comido</em>.
           </Lede>
