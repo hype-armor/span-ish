@@ -48,6 +48,20 @@ check("dictation accepts a decomposed ñ", matches("an\u0303o", "año", true), t
 check("dictation handles decomposed accepted variants", matches("año", ["años", "an\u0303o"], true), true);
 check("dictation still distinguishes n from ñ", matches("ano", "año", true), false);
 
+const question = "¿A qué hora llega el camión?";
+for (const isStrict of [true, false]) {
+  const mode = isStrict ? "dictation" : "normal grading";
+  for (const typed of [question, "A qué hora llega el camión", "¿ A qué hora llega el camión?", "¿A qué hora llega el camión ?", "\t¿  A qué hora llega el camión\u00a0?  "]) {
+    check(`${mode} accepts ${JSON.stringify(typed)}`, matches(typed, question, isStrict), true);
+  }
+  check(`${mode} trims the accepted variant too`, matches("hola", ["adiós", "¡ hola !"], isStrict), true);
+  check(`${mode} rejects punctuation alone`, matches("¿ ? !", question, isStrict), false);
+}
+const spanishYear = "El año pasado fuimos a Oaxaca.";
+check("dictation accepts a spaced final period with ñ", matches("El año pasado fuimos a Oaxaca .", spanishYear, true), true);
+check("dictation still requires ñ with a spaced final period", matches("El ano pasado fuimos a Oaxaca .", spanishYear, true), false);
+check("normal grading still folds ñ with a spaced final period", matches("El ano pasado fuimos a Oaxaca .", spanishYear, false), true);
+
 /* ---------- merging two devices ---------- */
 
 const { mergeProgress } = load("src/lib/merge.js");

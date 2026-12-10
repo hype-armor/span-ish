@@ -6,7 +6,6 @@ const fold = (s) =>
   s
     .normalize("NFC")
     .toLowerCase()
-    .trim()
     .replace(/á/g, "a")
     .replace(/é/g, "e")
     .replace(/í/g, "i")
@@ -14,7 +13,8 @@ const fold = (s) =>
     .replace(/ú/g, "u")
     .replace(/ü/g, "u")
     .replace(/[¿?¡!.,;:]/g, "")
-    .replace(/\s+/g, " ");
+    .replace(/\s+/g, " ")
+    .trim();
 
 export const loose = (s) => fold(s).replace(/ñ/g, "n");
 export const strict = (s) => fold(s);
