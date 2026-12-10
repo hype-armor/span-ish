@@ -360,6 +360,11 @@ requireUnique("backshift", "the id", (r) => r.id);
 requireFields("genderEndings", ["end", "g", "ex"]);
 requireUnique("genderEndings", "the ending", (r) => r.end);
 requireOneOf("genderEndings", "gender", ["f", "m"], (r) => r.g);
+(MX.genderEndings || []).forEach((r, i) => {
+  if (r.tendency !== undefined && typeof r.tendency !== "boolean") {
+    fail("genderEndings", `entry ${i} needs a boolean tendency when specified`);
+  }
+});
 (MX.genderNouns || []).forEach((row, i) => {
   if (!Array.isArray(row) || row.length !== 2) fail("genderNouns", `entry ${i} is not a [noun, article] pair`);
 });
