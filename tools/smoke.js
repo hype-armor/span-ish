@@ -4072,9 +4072,11 @@ async function assertScrolls(page, where) {
 
   /* Small HUD text, table headers, and mission instructions need 4.5:1 in both themes. */
   {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light' });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', timezoneId: 'UTC' });
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
+    save.game.today.key = '2026-12-08';
+    save.game.streak = { count: 3, best: 3, last: '2026-12-07', freezes: 1 };
     save.reviews.new = { right: 1, wrong: 0 };
     save.scores.rules = { right: 1, total: 1, best: 1 };
     for (const id of ['mex:carro', 'mex:celular']) {
@@ -4082,6 +4084,7 @@ async function assertScrolls(page, where) {
     }
     await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
     const tab = await context.newPage();
+    await tab.clock.setFixedTime(Date.parse('2026-12-08T12:00:00Z'));
     await tab.goto(base + '/index.html');
     const luminance = (color) => {
       const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
@@ -4104,17 +4107,25 @@ async function assertScrolls(page, where) {
       }
       throw new Error('the text has no opaque backing color');
     };
-    const due = tab.locator('.hud-chip.due');
+    const hudChips = [
+      ['due count', tab.locator('.hud-chip.due'), '2 due', '2 items due'],
+      ['at-risk streak count', tab.locator('.hud-chip.streak[data-risk="true"]'), '🔥 3', '3 day streak'],
+    ];
+    await tab.setViewportSize({ width: 280, height: 600 });
     for (const scheme of ['light', 'dark']) {
       await tab.emulateMedia({ colorScheme: scheme });
       await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
-      await due.waitFor();
-      const ratio = contrast(...await due.evaluate(onSolidBackground));
-      const result = `the top bar due count has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
-      if (await due.textContent() !== '2 due' || await due.getAttribute('aria-label') !== '2 items due') fail(`the ${scheme} due count is wrong`);
-      if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
-      else pass(result);
+      for (const [label, chip, count, accessibleLabel] of hudChips) {
+        await chip.waitFor();
+        const ratio = contrast(...await chip.evaluate(onSolidBackground));
+        const result = `the top bar ${label} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (await chip.textContent() !== count || await chip.getAttribute('aria-label') !== accessibleLabel) fail(`the ${scheme} ${label} is wrong`);
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
     }
+    await assertPageFixed(tab, 'Ruta with both HUD counts at 280×600');
+    await tab.setViewportSize({ width: 390, height: 844 });
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
     await tab.click('.codex-link');
     await tab.getByRole('button', { name: 'Suffix map', exact: true }).click();
