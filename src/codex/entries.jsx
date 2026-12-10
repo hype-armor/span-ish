@@ -674,8 +674,8 @@ export const CODEX = {
             </tr>
             <tr>
               <td className="key">conocer</td>
-              <td><b>conocí</b> — met</td>
-              <td className="dim">conocía — knew of</td>
+              <td><b>Conocí</b> a Ana en 2019. — I met Ana in 2019.</td>
+              <td className="dim"><b>Conocía</b> bien a Ana. — I knew Ana well.</td>
             </tr>
             <tr>
               <td className="key">querer</td>

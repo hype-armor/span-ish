@@ -2755,6 +2755,13 @@ async function assertScrolls(page, where) {
       const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'saber', exact: name === 'Four that change' }) });
       if (!contrast.test(await row.textContent())) fail(`${name} does not show both readings of supe`);
       else pass(`${name} shows both readings of supe`);
+      if (name === 'Four that change') {
+        const conocer = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'conocer', exact: true }) });
+        const cells = await conocer.getByRole('cell').allTextContents();
+        if (cells[1] !== 'Conocí a Ana en 2019. — I met Ana in 2019.' || cells[2] !== 'Conocía bien a Ana. — I knew Ana well.') {
+          fail('Four that change does not distinguish meeting someone from knowing them personally');
+        } else pass('Four that change contrasts meeting Ana with knowing her well');
+      }
     }
     for (const [id, question, speech] of [
       ['prets:saber', 'saber', 'supe'],
