@@ -3245,7 +3245,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Correct spellings are equal across case and Unicode composition. */
+  /* Correct spellings are equal across case, Unicode composition, and optional punctuation. */
   {
     const context = await browser.newContext();
     await noWebfont(context);
@@ -3260,6 +3260,10 @@ async function assertScrolls(page, where) {
       ['an\u0303o', 'Correct', 'año'],
       ['ano', 'The answer is año', 'año'],
       ['A que hora llega el camion', 'Correct — spelled ¿A qué hora llega el camión?', '¿A qué hora llega el camión?'],
+      ['¿ A qué hora llega el camión?', 'Correct — spelled ¿A qué hora llega el camión?', '¿A qué hora llega el camión?'],
+      ['¿A qué hora llega el camión ?', 'Correct — spelled ¿A qué hora llega el camión?', '¿A qué hora llega el camión?'],
+      ['El año pasado fuimos a Oaxaca .', 'Correct — spelled El año pasado fuimos a Oaxaca.', 'El año pasado fuimos a Oaxaca.'],
+      ['El ano pasado fuimos a Oaxaca .', 'The answer is El año pasado fuimos a Oaxaca.', 'El año pasado fuimos a Oaxaca.'],
     ]) {
       const region = dictation ? 'El Oído' : 'La Fragua';
       const mode = dictation ? 'ear' : 'forge';
