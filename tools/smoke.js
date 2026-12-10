@@ -1782,6 +1782,51 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The El Jefe briefing describes the draw without changing it. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.regions.rules = cleared(3);
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    const boss = tab.locator('.stage-btn[data-mode="boss"]');
+    const note = boss.locator('.stage-text > em');
+    const copy = 'Favors tough review cards. It can include new cards if you have not seen enough. Right answers wound it; misses heal it.';
+    await note.scrollIntoViewIfNeeded();
+    const readable = await note.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const clip = el.closest('.scroll-box').getBoundingClientRect();
+      return [...range.getClientRects()].every((line) => line.width > 0 && line.left >= clip.left - 1 &&
+        line.right <= clip.right + 1 && line.top >= clip.top - 1 && line.bottom <= clip.bottom + 1);
+    });
+    if (!readable || await note.textContent() !== copy || !(await boss.ariaSnapshot()).includes(copy)) {
+      fail('the narrow El Jefe briefing does not explain the card mix and combat');
+    } else pass('the narrow El Jefe briefing explains the card mix and combat');
+    const size = Number(await boss.locator('.stage-size').textContent());
+    const draws = await tab.evaluate(async (size) => {
+      const { bossRound } = await import('./src/lib/srs.js');
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'boss');
+      const now = Date.UTC(2026, 0, 1);
+      return [5, 11].map((knownCount) => {
+        const seen = Object.fromEntries(pool.slice(0, knownCount).map(({ id }, i) =>
+          [id, { right: 1, wrong: i ? 0 : 3, ease: 2.4, lapses: i ? 0 : 3, due: now }]));
+        const ids = bossRound(pool, size, seen, now).map(({ id }) => id);
+        return [ids.length, ids.filter((id) => !seen[id]).length, ids.filter((id) => seen[id]?.lapses > 0).length];
+      });
+    }, size);
+    if (JSON.stringify(draws) !== '[[10,5,1],[10,0,1]]') fail(`the El Jefe draw changed: ${JSON.stringify(draws)}`);
+    else pass('El Jefe fills 5 new slots with sparse history and draws only seen cards with enough history');
+    await boss.click();
+    await tab.locator('.mission.mode-boss').waitFor();
+    await assertPageFixed(tab, 'El Jefe from the narrow region screen');
+    await context.close();
+  }
+
   /* The boss: a health bar that answers move, and lives that a miss spends. */
   {
     const context = await browser.newContext({ reducedMotion: 'no-preference' });

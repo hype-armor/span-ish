@@ -113,7 +113,7 @@ export const MODES = {
   },
   boss: {
     id: "boss", name: "El Jefe", en: "Boss",
-    note: "Built from the items you keep missing. Right answers wound it; misses heal it.",
+    note: "Favors tough review cards. It can include new cards if you have not seen enough. Right answers wound it; misses heal it.",
   },
 };
 
