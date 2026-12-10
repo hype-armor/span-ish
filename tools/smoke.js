@@ -2381,6 +2381,56 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The standalone porque trigger asks about a reason presented as true. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+    };
+    const contextCue = 'because (presenting a reason as true)';
+    await openRegion();
+    await tab.click('.codex-link');
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'porque', exact: true }) });
+    for (const filter of ['Everything', 'Stays indicative']) {
+      await tab.getByRole('button', { name: filter, exact: true }).click();
+      const cells = await row.getByRole('cell').allTextContents();
+      if (cells.join('|') !== `porque|${contextCue}|Indicative`) fail(`the ${filter} table does not qualify porque`);
+      else pass(`the ${filter} table qualifies porque as a reason presented as true`);
+    }
+    for (const [guess, right] of [['Indicative', true], ['Subjunctive', false]]) {
+      await openRegion();
+      await tab.evaluate(async () => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('subjunctive', 'ambush');
+        const index = pool.findIndex((card) => card.id === 'trg:porque');
+        if (index < 0) throw new Error('missing saved porque trigger ID');
+        Math.random = () => (index + 0.5) / pool.length;
+      });
+      await tab.click('.stage-btn[data-mode="ambush"]');
+      const mission = tab.locator('.mission.mode-ambush');
+      const choices = mission.locator('.ambush-opt');
+      const cue = mission.locator('.prompt-sub');
+      if (await mission.locator('.prompt').textContent() !== 'porque' || !await cue.isVisible() ||
+          await cue.textContent() !== `${contextCue} · what follows?` ||
+          (await choices.allTextContents()).sort().join('|') !== 'Indicative|Subjunctive') {
+        fail('the porque trigger lacks the asserted-reason cue or either original choice before grading');
+      }
+      await assertCardFits(tab, 'the porque Ambush prompt at 280×600');
+      await choices.getByText(guess, { exact: true }).click();
+      const feedback = await mission.locator('.feedback .why').textContent();
+      if (!await mission.locator(right ? '.verdict-good' : '.verdict-bad').count() ||
+          feedback !== 'Use the indicative when you present a reason as true. When you reject a proposed reason, the subjunctive is possible.') {
+        fail(`the porque Ambush drill does not grade or explain ${guess} correctly`);
+      } else pass(`the porque Ambush drill ${right ? 'accepts' : 'rejects'} ${guess} in the stated context`);
+      await assertCardFits(tab, 'the porque Ambush feedback at 280×600');
+    }
+    await context.close();
+  }
+
   /* A completed event after después de que does not require the indicative. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });

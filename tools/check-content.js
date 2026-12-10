@@ -292,11 +292,11 @@ checkConf("periphrasis", (r) => r.p);
 
 requireFields("subjunctiveTriggers", ["p", "m"]);
 requireUnique("subjunctiveTriggers", "the phrase", (r) => r.p);
-(MX.subjunctiveTriggers || []).forEach((r, i) => {
+if (Array.isArray(MX.subjunctiveTriggers)) MX.subjunctiveTriggers.forEach((r, i) => {
   if (typeof r.s !== "boolean" && r.s !== "either") fail("subjunctiveTriggers", `entry ${i} ("${r.p}") needs s: true, false, or "either"`);
-  if (r.s === "either" && (typeof r.note !== "string" || !r.note.trim())) {
-    fail("subjunctiveTriggers", `entry ${i} ("${r.p}") needs a note explaining both moods`);
-  }
+  if (typeof r.note === "string" && r.note.trim()) return;
+  if (r.s === "either") fail("subjunctiveTriggers", `entry ${i} ("${r.p}") needs a note explaining both moods`);
+  else if (r.note !== undefined) fail("subjunctiveTriggers", `entry ${i} ("${r.p}") needs a non-empty note when specified`);
 });
 requireFields("subjunctiveSentences", ["id", "trig", "mood", "sents"]);
 requireUnique("subjunctiveSentences", "the id", (r) => r.id);

@@ -14,7 +14,10 @@ window.MX.subjunctiveTriggers = [
   { p: "es importante que", s: true, m: "it's important that" },
   { p: "es verdad que", s: false, m: "it's true that" },
   { p: "para que", s: true, m: "so that" },
-  { p: "porque", s: false, m: "because" },
+  {
+    p: "porque", s: false, m: "because (presenting a reason as true)",
+    note: "Use the indicative when you present a reason as true. When you reject a proposed reason, the subjunctive is possible.",
+  },
   { p: "antes de que", s: true, m: "before" },
   {
     p: "después de que (past event)", s: "either", m: "after",
