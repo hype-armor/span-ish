@@ -103,6 +103,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   const [round, setRound] = useState(freshRound);
   const [index, setIndex] = useState(0);
   const [verdict, setVerdict] = useState("open"); // open | right | wrong
+  const [gaveUp, setGaveUp] = useState(false);
   const [typed, setTyped] = useState("");
   const [chosen, setChosen] = useState(null);
   const [results, setResults] = useState([]);
@@ -115,6 +116,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   const inputRef = useRef(null);
   const pendingCaret = useRef(null);
   const bodyRef = useRef(null);
+  const feedbackRef = useRef(null);
   const finished = useRef(false);
   const settled = useRef(false);
 
@@ -191,7 +193,13 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
     if (answered || !typed.trim()) return;
     settle(matches(typed, card.a, card.strict), typed);
   };
-  const giveUp = () => { if (!answered) settle(false, null); };
+  const giveUp = () => {
+    if (!answered && settle(false, null)) setGaveUp(true);
+  };
+  // The give-up button disappears. Start Tab navigation before the feedback controls.
+  useLayoutEffect(() => {
+    if (gaveUp) feedbackRef.current?.focus();
+  }, [gaveUp]);
   const choose = (option) => {
     if (answered) return;
     if (settle(option === card.a, option)) setChosen(option);
@@ -219,6 +227,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
     settled.current = false;
     setIndex(index + 1);
     setVerdict("open");
+    setGaveUp(false);
     setTyped("");
     setChosen(null);
   }, [index, round.length, results, mode, hearts, hp, end]);
@@ -229,6 +238,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
     setRound(freshRound());
     setIndex(0);
     setVerdict("open");
+    setGaveUp(false);
     setTyped("");
     setChosen(null);
     setResults([]);
@@ -521,7 +531,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                   aria-live="polite"
                 >
                   <span className="verdict-icon" aria-hidden="true">{verdict === "right" ? "✓" : "✕"}</span>
-                  <span className="verdict-text">
+                  <span className="verdict-text" ref={feedbackRef} tabIndex={gaveUp ? -1 : undefined}>
                     {verdict === "right" ? "Correct" : "The answer is "}
                     {verdict === "right" ? (
                       spellingCue ? (

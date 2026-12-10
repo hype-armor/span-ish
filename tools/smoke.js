@@ -3268,6 +3268,55 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Giving up must not skip Hear it and the glossary when tabbing forward. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      Math.random = () => 0; // First suffix card and example: nation.
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const mission = tab.locator('.mission');
+    const input = mission.getByRole('textbox', { name: 'Your answer' });
+    const giveUp = mission.getByRole('button', { name: "I don't know", exact: true });
+    const check = mission.getByRole('button', { name: 'Check', exact: true });
+    const verdict = mission.locator('.verdict-text');
+    const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
+    for (const action of ['give up', 'Check', 'Enter']) {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+      await tab.locator('.stage-btn[data-mode="plain"]').click();
+      if (await mission.locator('.prompt').textContent() !== 'nation') throw new Error('expected the seeded nation card');
+      if (action === 'give up') {
+        await giveUp.focus();
+        await tab.keyboard.press('Enter');
+      } else {
+        await input.fill(action === 'Check' ? 'zzzz' : 'nación');
+        await (action === 'Check' ? check : input).press('Enter');
+      }
+      await verdict.waitFor();
+      const skipped = action === 'give up';
+      if (await focused(verdict) !== skipped || await verdict.textContent() !== (action === 'Enter' ? 'Correct' : 'The answer is nación')) {
+        fail(`${action} does not retain the expected focus behavior or grade`);
+      }
+      for (const name of ['Hear it', 'feminine', 'accent', 'Next']) {
+        await tab.keyboard.press('Tab');
+        const control = mission.getByRole('button', { name, exact: true });
+        if (!await focused(control)) fail(`${action}: forward Tab did not reach ${name} in order`);
+      }
+      await assertPageFixed(tab, `La Fragua feedback after ${action} at 280×600`);
+      if (skipped) {
+        await verdict.focus();
+        await tab.keyboard.press('Enter');
+        if (await mission.locator('.prompt').textContent() === 'nation' || !await focused(input)) {
+          fail('Enter on the revealed answer did not advance and focus the next input');
+        } else pass('giving up focuses the answer before its controls and preserves Enter to advance');
+      }
+    }
+    await context.close();
+  }
+
   /* Lab groups early and late answers by the scheduled interval, not elapsed time. */
   for (const [timing, elapsedHours, interval, band] of [['early', 24, 8, '4–9 days'], ['late', 240, 3, '1–3 days']]) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
