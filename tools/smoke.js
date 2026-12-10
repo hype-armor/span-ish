@@ -317,6 +317,67 @@ async function assertScrolls(page, where) {
       pass(`all map labels clear the dock and region buttons at ${width}×${height}`);
     }
   }
+  /* The last map row explains the Arena gate without opening it early. */
+  for (const clearedInVerbs of [1, 2]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.regions = { rules: cleared(2), suffix: cleared(2), sound: cleared(2), verbs: cleared(clearedInVerbs) };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.locator('.map-screen').waitFor();
+    const help = tab.getByRole('button', { name: 'Arena help', exact: true });
+    if (clearedInVerbs === 1) {
+      const arena = tab.getByRole('button', { name: 'La Arena is locked', exact: true });
+      const dialog = tab.getByRole('dialog', { name: 'Unlock La Arena', exact: true });
+      const hint = tab.getByText('Clear 2 missions in each of any 4 regions.', { exact: true });
+      if (!await arena.isDisabled() || !await help.isVisible() ||
+          await arena.getAttribute('aria-describedby') !== await hint.getAttribute('id')) fail('the locked Arena does not expose its map requirement');
+      for (const [width, height, scale] of [[280, 600, 100], [280, 600, 200], [568, 320, 200]]) {
+        await tab.setViewportSize({ width, height });
+        await tab.evaluate((pct) => { document.documentElement.style.fontSize = `${pct}%`; }, scale);
+        const fits = await help.evaluate((el) => {
+          const text = el.getBoundingClientRect();
+          const map = el.closest('.map-wrap').getBoundingClientRect();
+          const dock = document.querySelector('.dock').getBoundingClientRect();
+          return text.left >= map.left && text.right <= map.right && text.top >= map.top && text.bottom <= Math.min(map.bottom, dock.top) &&
+            [...document.querySelectorAll('.map-screen .node')].every((node) => {
+              const b = node.getBoundingClientRect();
+              return text.right <= b.left || text.left >= b.right || text.bottom <= b.top || text.top >= b.bottom;
+            });
+        });
+        if (!fits) fail(`Arena help overlaps the map controls or clips at ${width}×${height} and ${scale}% text`);
+        if (scale === 100) await help.tap();
+        else {
+          await tab.getByRole('button', { name: /^Los Cimientos,/ }).focus();
+          for (let n = 0; n < 12 && !await help.evaluate((el) => el === document.activeElement); n++) await tab.keyboard.press('Tab');
+          if (!await help.evaluate((el) => el === document.activeElement)) throw new Error('Arena help is not reachable with Tab');
+          await tab.keyboard.press('Enter');
+        }
+        await dialog.waitFor();
+        const close = dialog.getByRole('button', { name: 'Close', exact: true });
+        const ruleFits = await hint.evaluate((el) => {
+          const text = el.getBoundingClientRect();
+          const box = el.closest('dialog').getBoundingClientRect();
+          return text.top >= box.top && text.bottom <= box.bottom && text.left >= box.left && text.right <= box.right;
+        });
+        if (!ruleFits || !await close.evaluate((el) => el === document.activeElement)) fail('Arena help clips the rule or does not focus Close');
+        if (scale === 100) await close.tap();
+        else await tab.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        if (scale === 200 && !await help.evaluate((el) => el === document.activeElement)) fail('closing Arena help does not restore keyboard focus');
+        else if (fits) pass(`Arena help works at ${width}×${height} and ${scale}% text`);
+      }
+      await assertPageFixed(tab, 'the map with the Arena requirement');
+    } else {
+      if (await help.count()) fail('the open Arena still shows its unlock requirement');
+      await tab.getByRole('button', { name: /^La Arena,/ }).tap();
+      await tab.getByRole('heading', { name: 'La Arena', exact: true }).waitFor();
+      pass('the Arena opens after a fourth region meets the requirement');
+    }
+    await context.close();
+  }
   await page.setViewportSize({ width: 900, height: 780 });
   const firstNode = page.getByRole('button', { name: /^Los Cimientos,/ });
   const lockedNode = page.getByRole('button', { name: 'Los Atajos is locked', exact: true });
@@ -331,12 +392,19 @@ async function assertScrolls(page, where) {
   else pass('clicking a locked region label stays on the map');
   for (const target of ['name', 'icon', 'Enter']) {
     if (target === 'Enter') {
+      const help = page.getByRole('button', { name: 'Arena help', exact: true });
+      const route = page.getByRole('button', { name: 'Ruta — The road', exact: true });
+      const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
       await firstNode.focus();
       await page.keyboard.press('Tab');
-      const dockFocused = await page.getByRole('button', { name: 'Ruta — The road', exact: true }).evaluate((el) => el === document.activeElement);
+      const forwardHelp = await focused(help);
+      await page.keyboard.press('Tab');
+      const dockFocused = await focused(route);
       await page.keyboard.press('Shift+Tab');
-      if (!dockFocused || !await firstNode.evaluate((el) => el === document.activeElement)) fail('the map does not keep one tab stop for its open region');
-      else pass('Tab skips locked regions and returns to the single open region button');
+      const reverseHelp = await focused(help);
+      await page.keyboard.press('Shift+Tab');
+      if (!forwardHelp || !dockFocused || !reverseHelp || !await focused(firstNode)) fail('the map tab order does not skip locked regions and include Arena help');
+      else pass('Tab moves between the open region, Arena help, and the dock in both directions');
       await page.keyboard.press('Enter');
     } else await clickMapPart(firstNode.locator(target === 'name' ? '.node-label' : '.node-disc'));
     if (!await page.locator('.region-screen').getByRole('heading', { name: 'Los Cimientos', exact: true }).count()) fail(`Los Cimientos does not open through its ${target}`);
