@@ -302,7 +302,10 @@ requireFields("subjunctiveSentences", ["id", "trig", "mood", "sents"]);
 requireUnique("subjunctiveSentences", "the id", (r) => r.id);
 requireOneOf("subjunctiveSentences", "mood", ["sub", "ind"], (r) => r.mood);
 requireBlank("subjunctiveSentences", (r) => r.sents);
-(MX.subjunctiveSentences || []).forEach((r, i) => {
+if (Array.isArray(MX.subjunctiveSentences)) MX.subjunctiveSentences.forEach((r, i) => {
+  if (r.why !== undefined && (typeof r.why !== "string" || !r.why.trim())) {
+    fail("subjunctiveSentences", `entry ${i} needs a non-empty explanation when specified`);
+  }
   (r.sents || []).forEach((s, j) => {
     if (!s.ind || !s.sub) fail("subjunctiveSentences", `entry ${i} sentence ${j} needs both ind and sub forms`);
     if (s.ind === s.sub) fail("subjunctiveSentences", `entry ${i} sentence ${j} has identical ind and sub forms, so the card has no answer`);

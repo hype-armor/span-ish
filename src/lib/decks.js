@@ -290,12 +290,13 @@ function subjunctiveDeck() {
   const sentenceCards = content.subjunctiveSentences.map((entry) => {
     const sentence = pick(entry.sents);
     const answer = entry.mood === "sub" ? sentence.sub : sentence.ind;
+    const reason = entry.why ?? `${entry.trig} ${entry.mood === "sub" ? "forces the subjunctive." : "takes the indicative."}`;
     return {
       id: "ss:" + entry.id, kind: "mc", mod: "subjunctive",
       q: sentence.s.replace("___", BLANK), sub: sentence.cue ?? "Which form fits?",
       a: answer, opts: shuffle([sentence.ind, sentence.sub]),
       audio: sentence.s.replace("___", answer),
-      why: `${entry.trig} ${entry.mood === "sub" ? "forces the subjunctive." : "takes the indicative."} ${sentence.t}`,
+      why: `${reason} ${sentence.t}`,
     };
   });
 

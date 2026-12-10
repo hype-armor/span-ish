@@ -2317,18 +2317,26 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Learners must see the future context before choosing the mood after cuando. */
+  /* Give learners the intended context before they choose the mood. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
-    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.moodSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.moodSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
     const tab = await context.newPage();
-    for (const [key, ending, cue, answers, guess, verdict] of [
+    for (const [key, ending, cue, answers, guess, verdict, start, spoken] of [
       ['cuandofut', ', me llamas.', 'You haven’t arrived yet. Which form fits?', ['llegas', 'llegues'], 'llegues', 'good'],
       ['cuandofut', ', me llamas.', 'You haven’t arrived yet. Which form fits?', ['llegas', 'llegues'], 'llegas', 'bad'],
       ['cuandofut', 'listo.', 'The order is still being prepared. Which form fits?', ['está', 'esté'], 'esté', 'good'],
       ['cuandofut', 'listo.', 'The order is still being prepared. Which form fits?', ['está', 'esté'], 'está', 'bad'],
       ['cuandohab', 'a casa, siempre ceno.', 'Which form fits?', ['llego', 'llegue'], 'llego', 'good'],
+      ['porque', 'lloviendo.', 'Which form fits?', ['está', 'esté'], 'está', 'good', 'Me quedo en casa porque', 'Me quedo en casa porque está lloviendo.'],
+      ['porque', 'lloviendo.', 'Which form fits?', ['está', 'esté'], 'esté', 'bad', 'Me quedo en casa porque', 'Me quedo en casa porque está lloviendo.'],
+      ['porque', 'hambre.', 'Which form fits?', ['tengo', 'tenga'], 'tengo', 'good', 'Como porque', 'Como porque tengo hambre.'],
     ]) {
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
@@ -2345,22 +2353,30 @@ async function assertScrolls(page, where) {
             return;
           }
         }
-        throw new Error(`cannot draw saved cuando card ${key} ending in ${ending}`);
+        throw new Error(`cannot draw saved mood card ${key} ending in ${ending}`);
       }, { key, ending });
       await tab.click('.stage-btn[data-mode="plain"]');
       const mission = tab.locator('.mission');
       const prompt = mission.locator('.prompt');
       const instruction = mission.locator('.prompt-sub');
       const choices = mission.locator('.opt');
-      if (!(await prompt.textContent()).endsWith(ending) || await instruction.innerText() !== cue ||
+      const sentence = await prompt.textContent();
+      if (!sentence.endsWith(ending) || (start && !sentence.startsWith(start)) || await instruction.innerText() !== cue ||
           !await instruction.isVisible() || await choices.count() !== 2 ||
           (await Promise.all(answers.map((answer) => choices.filter({ hasText: answer }).count()))).some((count) => count !== 1)) {
         fail(`${key} is missing its pre-answer cue, target sentence, or one of its two choices`);
       }
-      if (key === 'cuandofut' && verdict === 'good') await assertCardFits(tab, `${guess} cue before answering at 280px`);
+      if ((key === 'cuandofut' || start) && verdict === 'good') await assertCardFits(tab, `${guess} cue before answering at 280px`);
       await choices.filter({ hasText: guess }).click();
       if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${key} graded ${guess} incorrectly`);
       else pass(`${key} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} with the intended context`);
+      if (spoken) {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (!why.includes('Here, porque gives a reason the speaker presents as true, so it takes the indicative.')) fail(`${start} does not explain why this reason uses the indicative`);
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.moodSpeech)).join('|') !== spoken) fail(`${start} requests the wrong speech text`);
+        await assertCardFits(tab, `${start} feedback at 280px`);
+      }
     }
     await context.close();
   }
