@@ -38,7 +38,7 @@ window.MX.preteriteStems = [
   },
   {
     v: "saber", stem: "sup-", f: "supe, supiste, supo, supimos, supieron",
-    n: "In the preterite it means found out, not knew."
+    n: "The context tells you whether supe means found out or knew. Lo supe ayer: I found out yesterday. Siempre supe que volverías: I always knew you would come back."
   },
   {
     v: "querer", stem: "quis-", f: "quise, quisiste, quiso, quisimos, quisieron",

@@ -2732,6 +2732,60 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Preterite saber can mean found out or knew, depending on context. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.saberSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.saberSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    };
+    const contrast = /Lo supe ayer: I found out yesterday.*Siempre supe que volverías: I always knew you would come back/s;
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    for (const name of ['Strong preterites', 'Four that change']) {
+      await tab.getByRole('button', { name, exact: true }).click();
+      const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'saber', exact: name === 'Four that change' }) });
+      if (!contrast.test(await row.textContent())) fail(`${name} does not show both readings of supe`);
+      else pass(`${name} shows both readings of supe`);
+    }
+    for (const [id, question, speech] of [
+      ['prets:saber', 'saber', 'supe'],
+      ['pret:saber:supe', 'Lo ', 'Lo supe ayer.'],
+    ]) {
+      await openRegion();
+      await tab.evaluate(async (id) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('past', 'plain');
+        const index = pool.findIndex((card) => card.id === id);
+        if (index < 0) throw new Error(`missing saved saber card: ${id}`);
+        Math.random = () => (index + 0.5) / pool.length;
+      }, id);
+      await tab.locator('.stage-btn[data-mode="plain"]').click();
+      const mission = tab.locator('.mission');
+      if (!(await mission.locator('.prompt').textContent()).startsWith(question)) fail(`${id} did not draw the intended saber prompt`);
+      const answer = mission.getByRole('textbox', { name: 'Your answer' });
+      await answer.fill('supe');
+      await answer.press('Enter');
+      const why = await mission.locator('.feedback .why').textContent();
+      if (!await mission.locator('.verdict-good').count() ||
+          (id === 'prets:saber' ? !contrast.test(why) : !why.includes('Lo supe ayer. — I found out yesterday.'))) {
+        fail(`${id} does not accept and explain supe`);
+      } else pass(`${id} accepts and explains supe`);
+      await assertCardFits(tab, `${id} feedback at 280×600`);
+      await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+      if (!(await tab.evaluate(() => window.saberSpeech)).includes(speech)) fail(`${id} changed its speech text`);
+    }
+    await context.close();
+  }
+
   /* The -or ending suggests an article but does not determine it. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
