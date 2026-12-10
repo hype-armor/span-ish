@@ -4595,6 +4595,8 @@ async function assertScrolls(page, where) {
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.game.today.key = '2026-12-08';
+    // This date draws ear4, flawless1, and boss1. Complete only ear4.
+    Object.assign(save.game.today, { ear: 4, flawless: 0, boss: 0 });
     save.game.streak = { count: 3, best: 3, last: '2026-12-07', freezes: 1 };
     save.reviews.new = { right: 1, wrong: 0 };
     save.reviews['1-3'] = { right: 15, wrong: 4 };
@@ -4646,6 +4648,26 @@ async function assertScrolls(page, where) {
       }
     }
     await assertPageFixed(tab, 'Ruta with both HUD counts at 280×600');
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const [done, label, count] of [['true', '4/4', 1], ['false', '0/1', 2]]) {
+        const numbers = tab.locator(`.quest[data-done="${done}"] .quest-n`);
+        const counts = await numbers.allTextContents();
+        if (counts.length !== count || counts.some((text) => text !== label)) {
+          fail(`Today shows the wrong quest counts for data-done=${done}`);
+          continue;
+        }
+        const colors = await Promise.all((await numbers.all()).map((number) => number.evaluate(onSolidBackground)));
+        const ratio = Math.min(...colors.map(([color, background]) => contrast(color, background)));
+        const result = `Today quest progress ${label} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'Today with complete and incomplete quests at 280×600');
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
     await tab.setViewportSize({ width: 390, height: 844 });
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
     await tab.click('.codex-link');

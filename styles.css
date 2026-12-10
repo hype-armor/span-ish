@@ -756,7 +756,7 @@ body {
 .quest[data-done="true"] .quest-mark { color: var(--good); }
 .quest-text { flex: 1; min-width: 0; }
 .quest-text b { display: block; font-size: 13px; font-weight: 600; }
-.quest-n { flex: none; font-size: 12px; font-weight: 800; color: var(--faint); font-variant-numeric: tabular-nums; }
+.quest-n { flex: none; font-size: 12px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 .ranks { display: grid; gap: 5px; }
 .rank-row { display: flex; align-items: center; gap: 9px; font-size: 11.5px; }
