@@ -2839,11 +2839,16 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* La Calle accepts the short form it teaches for cell phone. */
+  /* La Calle accepts Mexican alternatives without marking them as misspellings. */
   {
-    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
-    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.calleSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.calleSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
     const tab = await context.newPage();
     const openRegion = async () => {
       await tab.goto(base + '/index.html');
@@ -2854,25 +2859,41 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'The swaps', exact: true }).click();
     const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: /cell phone/ }) });
     if (!(await row.textContent()).includes("Often clipped to 'cel'")) fail('the La Calle Codex no longer teaches cel');
-    for (const [guess, verdict] of [['cel', 'good'], ['celular', 'good'], ['móvil', 'bad']]) {
+    for (const [canon, prompt, guess, verdict] of [
+      ['celular', 'cell phone', 'cel', 'good'],
+      ['celular', 'cell phone', 'celular', 'good'],
+      ['celular', 'cell phone', 'móvil', 'bad'],
+      ['estacionarse', 'to park', 'estacionar', 'good'],
+      ['estacionarse', 'to park', 'estacionarse', 'good'],
+      ['estacionarse', 'to park', 'aparcar', 'bad'],
+    ]) {
       await openRegion();
-      await tab.evaluate(async () => {
+      await tab.evaluate(async (word) => {
         const { poolFor } = await import('./src/lib/decks.js');
         const pool = poolFor('mexicanismos', 'plain');
-        const index = pool.findIndex((card) => card.id === 'mex:celular');
-        if (index < 0) throw new Error('missing saved celular card ID');
+        const index = pool.findIndex((card) => card.id === `mex:${word}`);
+        if (index < 0) throw new Error(`missing saved ${word} card ID`);
         Math.random = () => (index + 0.5) / pool.length;
-      });
+      }, canon);
       await tab.click('.stage-btn[data-mode="plain"]');
       const mission = tab.locator('.mission');
       const input = mission.locator('.answer-input');
       await input.fill(guess);
       await input.press('Enter');
       const feedback = mission.locator(`.verdict-${verdict}`);
-      if (await mission.locator('.prompt').textContent() !== 'cell phone' || !await feedback.count() ||
-          (verdict === 'good' ? /spelled/i.test(await feedback.textContent()) : !(await feedback.textContent()).includes('celular'))) {
-        fail(`the La Calle cell phone card graded or explained ${guess} incorrectly`);
-      } else pass(`the La Calle cell phone card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess}`);
+      if (await mission.locator('.prompt').textContent() !== prompt || !await feedback.count() ||
+          (verdict === 'good' ? /spelled/i.test(await feedback.textContent()) : !(await feedback.textContent()).includes(canon))) {
+        fail(`the La Calle ${prompt} card graded or explained ${guess} incorrectly`);
+      } else pass(`the La Calle ${prompt} card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess}`);
+      if (canon === 'estacionarse') {
+        const note = await mission.locator('.feedback .why').textContent();
+        if (!note.includes('estacionar el carro') || !note.includes('estacionarse aquí') || !note.includes('El estacionamiento')) {
+          fail('the La Calle parking feedback omits one construction or the parking lot note');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the parking card does not request its canonical audio');
+        await assertCardFits(tab, 'the La Calle parking feedback at 280×600');
+      }
     }
     await context.close();
   }
