@@ -1483,6 +1483,23 @@ async function assertScrolls(page, where) {
     await tab.click('.codex-link');
     await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
     const heading = tab.getByRole('heading', { name: 'Four verbs change meaning, not just tense', exact: true });
+    const previous = 'Which one, and why';
+    const previousHeading = tab.getByRole('heading', { name: previous, exact: true });
+    const titleState = () => tab.evaluate(() => {
+      const box = document.querySelector('.codex .screen-title');
+      return { heading: box?.querySelector('h2')?.textContent ?? null, offset: box?.scrollTop ?? null,
+        scrollHeight: box?.scrollHeight ?? null, clientHeight: box?.clientHeight ?? null };
+    });
+    const back = async (where) => {
+      await tab.getByRole('button', { name: '‹ Back', exact: true }).press('Enter');
+      try {
+        await previousHeading.waitFor({ timeout: 3000 });
+        return true;
+      } catch {
+        fail(`Codex Back at ${where}: expected heading “${previous}”, got ${JSON.stringify(await titleState())}`);
+        return false;
+      }
+    };
     const scroller = tab.locator('.codex .scroll-box');
     for (const scale of [1, 2]) {
       const result = await heading.evaluate((el, scale) => {
@@ -1515,9 +1532,7 @@ async function assertScrolls(page, where) {
       const box = document.querySelector('.codex .scroll-box');
       return box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
     });
-    await tab.getByRole('button', { name: '‹ Back', exact: true }).press('Enter');
-    if (await heading.count()) fail('the Codex footer cannot navigate at 200% heading size');
-    else pass('the enlarged Codex keeps keyboard body scrolling and chapter navigation');
+    if (await back('320×640')) pass('the enlarged Codex keeps keyboard body scrolling and chapter navigation');
 
     await tab.setViewportSize({ width: 280, height: 360 });
     await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
@@ -1546,9 +1561,18 @@ async function assertScrolls(page, where) {
     });
     if (!short || !titleFocused || exitBefore.y !== exitAfter.y) fail('the enlarged heading, exit, or footer is unreachable at 280×360');
     else pass('an enlarged Codex heading can scroll while the exit and footer stay reachable at 280×360');
-    await tab.getByRole('button', { name: '‹ Back', exact: true }).press('Enter');
-    if (await heading.count() || await tab.locator('.codex .screen-title').evaluate((el) => el.scrollTop !== 0)) {
-      fail('the Codex footer cannot navigate or reset title scrolling at 280×360');
+    const beforeBack = await titleState();
+    if (!(beforeBack.offset > 0)) fail(`Codex title was not scrolled before Back at 280×360: ${JSON.stringify(beforeBack)}`);
+    if (await back('280×360')) {
+      try {
+        await tab.waitForFunction((expected) => {
+          const box = document.querySelector('.codex .screen-title');
+          return box?.querySelector('h2')?.textContent === expected && box.scrollTop === 0;
+        }, previous, { timeout: 3000 });
+        pass('Codex Back opens the previous chapter and resets title scrolling at 280×360');
+      } catch {
+        fail(`Codex title did not reset at 280×360 (expected 0px): ${JSON.stringify(await titleState())}`);
+      }
     }
     await context.close();
   }
