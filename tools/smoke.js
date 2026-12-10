@@ -867,6 +867,33 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Leaving the Codex returns keyboard focus to the button that opened it. */
+  for (const [width, height] of [[390, 844], [280, 360]]) {
+    const context = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const node = tab.locator('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    const open = tab.getByRole('button', { name: /^Open the codex/ });
+    await node.press('Enter');
+    if (await open.evaluate((el) => el === document.activeElement)) fail('entering a region from the map unexpectedly focuses the Codex link');
+    await open.press('Enter');
+    await tab.getByRole('button', { name: 'Back to the region', exact: true }).press('Enter');
+    const restored = await open.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const scroll = el.closest('.scroll-box').getBoundingClientRect();
+      return el === document.activeElement && box.top >= scroll.top - 1 && box.bottom <= scroll.bottom + 1;
+    });
+    await tab.keyboard.press('Tab');
+    const recon = tab.locator('.stage-btn[data-mode="plain"]');
+    if (!restored || !await recon.evaluate((el) => el === document.activeElement)) {
+      fail(`Codex exit does not restore visible focus and let Tab reach Recon at ${width}×${height}`);
+    } else pass(`Codex exit restores the opener and Tab reaches Recon at ${width}×${height}`);
+    await assertPageFixed(tab, 'Codex return focus');
+    await context.close();
+  }
+
   /* Narrow Today keeps the rank definitions with their counts. */
   {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
