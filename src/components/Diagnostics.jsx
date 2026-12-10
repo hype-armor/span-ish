@@ -124,7 +124,7 @@ function ScheduleDiagnostics({ progress }) {
         </>
       )}
 
-      {hasBands && leeches.length > 0 && (
+      {leeches.length > 0 && (
         <>
           <div className="card-k" style={{ marginTop: 22 }}>Cards you keep missing</div>
           <div className="card-v" style={{ maxWidth: "58ch" }}>
