@@ -2141,6 +2141,52 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The converter and -ize drill share the -izar spelling note. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    };
+    const explains = (copy) => copy.includes('regular -ar endings') && copy.includes('z changes to c before e: organizar → organicé');
+    await openRegion();
+    await tab.click('.codex-link');
+    const machine = tab.locator('.machine');
+    await machine.getByRole('textbox', { name: 'English word to convert', exact: true }).fill('organize');
+    const note = machine.locator('.machine-note');
+    await note.scrollIntoViewIfNeeded();
+    if (await machine.locator('.out').textContent() !== 'organizar' || !explains(await note.textContent())) {
+      fail('the organize converter does not show organizar with the spelling note');
+    } else pass('the organize converter shows organizar with the spelling note');
+    for (const [answer, expected] of [['organizar', 'Correct'], ['organicé', 'The answer is organizar']]) {
+      await openRegion();
+      await tab.evaluate(async () => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('suffix', 'plain');
+        const index = pool.findIndex((card) => card.id === 'sfx:-ize');
+        if (index < 0) throw new Error('missing saved -ize card ID');
+        let examples = pool.length;
+        // Pick the first example in each suffix, then draw the -ize card first.
+        Math.random = () => examples-- > 0 ? 0 : (index + 0.5) / pool.length;
+      });
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      const input = mission.getByRole('textbox', { name: 'Your answer', exact: true });
+      await input.fill(answer);
+      await input.press('Enter');
+      if (await mission.locator('.prompt').textContent() !== 'organize' ||
+          await mission.locator('.verdict-text').textContent() !== expected ||
+          !explains(await mission.locator('.feedback .why').textContent())) {
+        fail(`the organize drill does not grade or explain ${answer} correctly`);
+      } else pass(`the organize drill grades ${answer} and explains the spelling change`);
+      await assertCardFits(tab, `the organize drill feedback for ${answer} at 280×600`);
+    }
+    await context.close();
+  }
+
   /* Announce the converter's result, not every partial word. */
   {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
