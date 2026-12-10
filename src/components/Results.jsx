@@ -139,9 +139,9 @@ export function MissionResult({ region, stage, outcome, onRestart, onExit, motio
                 <span className="tally-n">+{xp}</span>
                 <span className="tally-l">XP</span>
               </div>
-              <div className="tally-cell">
+              <div className="tally-cell tally-streak">
                 <span className="tally-n">{combo}</span>
-                <span className="tally-l">best run</span>
+                <span className="tally-l">most correct in a row</span>
               </div>
               <div className="tally-cell">
                 <span className="tally-n">{right}</span>
