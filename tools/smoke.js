@@ -2356,6 +2356,44 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* La Calle accepts the short form it teaches for cell phone. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
+    };
+    await openRegion();
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'The swaps', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: /cell phone/ }) });
+    if (!(await row.textContent()).includes("Often clipped to 'cel'")) fail('the La Calle Codex no longer teaches cel');
+    for (const [guess, verdict] of [['cel', 'good'], ['celular', 'good'], ['móvil', 'bad']]) {
+      await openRegion();
+      await tab.evaluate(async () => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('mexicanismos', 'plain');
+        const index = pool.findIndex((card) => card.id === 'mex:celular');
+        if (index < 0) throw new Error('missing saved celular card ID');
+        Math.random = () => (index + 0.5) / pool.length;
+      });
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      const input = mission.locator('.answer-input');
+      await input.fill(guess);
+      await input.press('Enter');
+      const feedback = mission.locator(`.verdict-${verdict}`);
+      if (await mission.locator('.prompt').textContent() !== 'cell phone' || !await feedback.count() ||
+          (verdict === 'good' ? /spelled/i.test(await feedback.textContent()) : !(await feedback.textContent()).includes('celular'))) {
+        fail(`the La Calle cell phone card graded or explained ${guess} incorrectly`);
+      } else pass(`the La Calle cell phone card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess}`);
+    }
+    await context.close();
+  }
+
   /* An accepted suffix variant is not a misspelling of the combined answer. */
   {
     const context = await browser.newContext();

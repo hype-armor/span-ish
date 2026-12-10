@@ -8,7 +8,7 @@ window.MX = window.MX || {};
 window.MX.mexicanismos = [
   { mx: "carro", sp: "coche", en: "car", n: "Coche is understood but sounds foreign." },
   { mx: "computadora", sp: "ordenador", en: "computer", n: "Feminine in Mexico." },
-  { mx: "celular", sp: "móvil", en: "cell phone", n: "Often clipped to 'cel'." },
+  { mx: "celular", alts: ["cel"], sp: "móvil", en: "cell phone", n: "Often clipped to 'cel'." },
   { mx: "camión", sp: "autobús", en: "bus", n: "Not 'truck' — a truck is a camioneta or a troca." },
   { mx: "alberca", sp: "piscina", en: "swimming pool", n: "Piscina sounds clinical in Mexico." },
   { mx: "jugo", sp: "zumo", en: "juice", n: "Zumo is essentially unknown here." },
