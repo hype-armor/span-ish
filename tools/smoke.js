@@ -2279,7 +2279,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Strong preterites usually take -ieron, but j stems take -eron. */
+  /* Check the usual strong preterite endings and the j-stem and hacer exceptions. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
     await noWebfont(context);
@@ -2295,10 +2295,13 @@ async function assertScrolls(page, where) {
         /for every verb|only the stem changes/i.test(intro)) fail('the El Pasado Codex overstates the usual endings');
     else pass('the El Pasado Codex distinguishes the usual endings from the j-stem exception');
 
+    const hacerNote = 'the c in hice sounds like s. Before o, c would sound like k, so hizo uses z';
     const cases = [
       ['A strong preterite like tuve or dijo', 'A strong preterite like tuve or puse', '-e, -iste, -o, -imos, -ieron', 'good', 'use -eron instead of -ieron'],
       ['dije · traje · conduje', 'dije · traje · conduje', 'The i drops: dijeron', 'good', 'dijeron, trajeron, condujeron'],
       ['dije · traje · conduje', 'dije · traje · conduje', 'It is regular: dijieron', 'bad', 'dijeron, trajeron, condujeron'],
+      ['hacer in the él form', 'hacer in the él form', 'c becomes z before o, to keep the sound', 'good', hacerNote],
+      ['hacer in the él form', 'hacer in the él form', 'The stem is hiz- throughout', 'bad', hacerNote],
     ];
     for (const [key, prompt, answer, verdict, note] of cases) {
       await tab.goto(base + '/index.html');
@@ -2312,12 +2315,14 @@ async function assertScrolls(page, where) {
       }, key);
       await tab.click('.stage-btn[data-mode="plain"]');
       const mission = tab.locator('.mission');
+      if (key === 'hacer in the él form') await tab.setViewportSize({ width: 280, height: 600 });
       await mission.locator('.opt').filter({ hasText: answer }).click();
       if (await mission.locator('.prompt').textContent() !== prompt ||
           !await mission.locator(`.verdict-${verdict}`).count() ||
           !(await mission.locator('.feedback .why').textContent()).includes(note)) {
         fail(`the strong preterite drill did not grade or explain ${answer} correctly`);
       } else pass(`the strong preterite drill ${verdict === 'good' ? 'accepts' : 'rejects'} ${answer}`);
+      if (key === 'hacer in the él form') await assertCardFits(tab, `the hizo feedback (${verdict}) at 280×600`);
     }
     await context.close();
   }

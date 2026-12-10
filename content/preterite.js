@@ -219,6 +219,6 @@ window.MX.rulePreterite = [
       "The stem is hiz- throughout",
       "To avoid matching hice",
     ],
-    why: "Spanish spells the s sound with z before o and a. The stem is still hic-.",
+    why: "In Mexican Spanish, the c in hice sounds like s. Before o, c would sound like k, so hizo uses z to keep the sound.",
   },
 ];
