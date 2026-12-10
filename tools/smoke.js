@@ -2121,6 +2121,21 @@ async function assertScrolls(page, where) {
     await tab.goto(base + '/index.html');
     await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
     await tab.click('.codex-link');
+    await tab.setViewportSize({ width: 280, height: 600 });
+    const term = tab.locator('.codex').getByRole('button', { name: 'cognates', exact: true });
+    await term.click();
+    const dialog = tab.getByRole('dialog', { name: 'cognate', exact: true });
+    await dialog.waitFor();
+    const definition = await dialog.getByRole('region', { name: 'Definition', exact: true }).textContent();
+    if (!definition.includes('come from the same older word') || !definition.includes('often look alike, but they do not have to') ||
+        !await dialog.getByText('information and información; five and cinco.', { exact: true }).isVisible()) {
+      fail('the La Fragua cognates link does not explain shared origin and show both examples');
+    } else pass('the La Fragua cognates link explains shared origin without requiring similar spelling');
+    await tab.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (!await term.evaluate((el) => el === document.activeElement)) fail('closing the cognate definition does not restore focus');
+    await assertPageFixed(tab, 'the La Fragua Codex at 280×600');
+    await tab.setViewportSize({ width: 320, height: 640 });
     const machine = tab.locator('.machine');
     const out = machine.locator('.out');
     const input = machine.getByRole('textbox', { name: 'English word to convert' });
@@ -2622,9 +2637,11 @@ async function assertScrolls(page, where) {
       await tab.keyboard.press('Enter');
       const dialog = tab.getByRole('dialog', { name: 'infinitive', exact: true });
       await dialog.waitFor();
+      const definition = await dialog.getByRole('region', { name: 'Definition', exact: true }).textContent();
       if (!await dialog.getByText('hablar, comer, vivir.', { exact: true }).isVisible() ||
-          !(await dialog.getByRole('region', { name: 'Definition', exact: true }).textContent()).includes('The unconjugated form of a verb')) {
-        fail('the Los Atajos infinitive button opens the wrong definition');
+          !definition.includes('The unconjugated form of a verb') || !definition.includes('base form uses one of three endings: -ar, -er or -ir') ||
+          !definition.includes('A pronoun can attach after the ending, as in levantarse (levantar + se)')) {
+        fail('the Los Atajos infinitive definition omits the base endings or attached pronoun');
       }
       await tab.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });

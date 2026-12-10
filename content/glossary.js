@@ -56,7 +56,7 @@ window.MX.glossary = [
   {
     term: "infinitive",
     also: ["infinitives"],
-    what: "The unconjugated form of a verb, the one a dictionary lists. In Spanish it always ends in -ar, -er or -ir.",
+    what: "The unconjugated form of a verb. In Spanish the base form uses one of three endings: -ar, -er or -ir. A pronoun can attach after the ending, as in levantarse (levantar + se).",
     ex: "hablar, comer, vivir.",
   },
   {
@@ -163,8 +163,8 @@ window.MX.glossary = [
   {
     term: "cognate",
     also: ["cognates"],
-    what: "A word that looks the same in both languages because both took it from the same source.",
-    ex: "information and información.",
+    what: "Words in different languages are cognates if they come from the same older word. They often look alike, but they do not have to.",
+    ex: "information and información; five and cinco.",
   },
   {
     term: "diminutive",
