@@ -61,6 +61,8 @@ body {
   --good-tint: #E4F4EC;
   --bad: #C8483C;
   --bad-tint: #FBE9E6;
+  --verdict-good-text: #1B754C;
+  --verdict-bad-text: #B13D32;
   --deep: #16233C;
   --deep-ink: #F4F6FA;
   --deep-line: #33456A;
@@ -89,6 +91,8 @@ body {
   --good-tint: #10281F;
   --bad: #F0857A;
   --bad-tint: #2C1A18;
+  --verdict-good-text: var(--good);
+  --verdict-bad-text: var(--bad);
   --deep: #10182A;
   --deep-ink: #EDEFF4;
   --deep-line: #2A3752;
@@ -588,8 +592,8 @@ body {
 .verdict-good .verdict-icon { background: var(--good); }
 .verdict-bad .verdict-icon { background: var(--bad); }
 .verdict-text { font-size: 15px; font-weight: 600; }
-.verdict-good .verdict-text { color: var(--good); }
-.verdict-bad .verdict-text { color: var(--bad); }
+.verdict-good .verdict-text { color: var(--verdict-good-text); }
+.verdict-bad .verdict-text { color: var(--verdict-bad-text); }
 .verdict-text .mono { font-weight: 600; }
 .why {
   font-size: clamp(12px, 1.75vh, 13.5px); line-height: 1.55; color: var(--muted);

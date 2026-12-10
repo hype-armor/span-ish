@@ -3688,6 +3688,14 @@ async function assertScrolls(page, where) {
       const a = luminance(color), b = luminance(background);
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
+    const onSolidBackground = (el) => {
+      for (let layer = el; layer; layer = layer.parentElement) {
+        const { backgroundColor, backgroundImage } = getComputedStyle(layer);
+        if (backgroundImage !== 'none') throw new Error('the text has a non-solid background');
+        if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
+      }
+      throw new Error('the text has no opaque backing color');
+    };
     for (const [screen, selector, requiredHeader] of [
       ['Codex', '.codex', 'English'], ['Lab', '.lab-screen', 'Scheduled interval'],
     ]) {
@@ -3715,18 +3723,40 @@ async function assertScrolls(page, where) {
     for (const scheme of ['light', 'dark']) {
       await tab.emulateMedia({ colorScheme: scheme });
       await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
-      const [color, background] = await instruction.evaluate((el) => {
-        for (let layer = el; layer; layer = layer.parentElement) {
-          const { backgroundColor, backgroundImage } = getComputedStyle(layer);
-          if (backgroundImage !== 'none') throw new Error('the instruction has a non-solid background');
-          if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
-        }
-        throw new Error('the instruction has no opaque backing color');
-      });
+      const [color, background] = await instruction.evaluate(onSolidBackground);
       const ratio = contrast(color, background);
       const result = `mission instructions have ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
       if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
       else pass(result);
+    }
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    await tab.getByRole('button', { name: 'Back to the map', exact: true }).click();
+    await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const words = await tab.evaluate(() => Object.fromEntries(window.MX.mexicanismos.map((row) => [row.en, row.mx])));
+    for (const isCorrect of [true, false]) {
+      const prompt = await tab.locator('.mission .prompt').textContent();
+      const answer = words[prompt];
+      if (!answer) throw new Error(`missing La Calle answer for ${prompt}`);
+      if (isCorrect) {
+        await tab.getByRole('textbox', { name: 'Your answer', exact: true }).fill(answer);
+        await tab.getByRole('button', { name: 'Check', exact: true }).click();
+      } else await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      const message = tab.locator('.verdict-text');
+      const expected = isCorrect ? 'Correct' : `The answer is ${answer}`;
+      if (await message.textContent() !== expected) fail(`mission feedback does not say “${expected}”`);
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        const segments = isCorrect ? [message] : [message, message.locator('.mono')];
+        for (const [i, segment] of segments.entries()) {
+          const ratio = contrast(...await segment.evaluate(onSolidBackground));
+          const result = `${expected}${i ? ' (answer text)' : ''} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+          if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+          else pass(result);
+        }
+      }
+      if (isCorrect) await tab.getByRole('button', { name: 'Next', exact: true }).click();
     }
     await context.close();
   }
