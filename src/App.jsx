@@ -269,6 +269,7 @@ export function App() {
               region={region}
               game={game}
               progress={progress}
+              focusCodex={view.focusCodex}
               onStage={(stage) => setView({ at: "mission", region: region.id, stage: stage.id })}
               onCodex={() => setView({ at: "codex", region: region.id })}
               onBack={() => setView({ at: "map" })}
@@ -278,7 +279,7 @@ export function App() {
           {view.at === "codex" && region && (
             <CodexScreen
               region={region}
-              onExit={() => setView({ at: "region", region: region.id })}
+              onExit={() => setView({ at: "region", region: region.id, focusCodex: true })}
             />
           )}
 
