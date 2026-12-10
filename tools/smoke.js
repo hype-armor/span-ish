@@ -3016,6 +3016,43 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Written h is usually silent; some loanwords retain a sound. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    };
+    const exception = (text) => /some loanwords.*hámster.*can have an audible h/i.test(text);
+    await openRegion();
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play h examples', exact: true }) });
+    const reference = await row.textContent();
+    if (!reference.includes('Usually silent') || !reference.includes('hola, hombre, hasta') || !exception(reference)) {
+      fail('the Consonants Codex does not explain the usual h rule and the loanword exception');
+    } else pass('the Consonants Codex teaches the usual h rule and the loanword exception');
+    await openRegion();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', 'plain');
+      const index = pool.findIndex((card) => card.id === 'snd:h');
+      if (index < 0) throw new Error('missing saved h card ID');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.click('.stage-btn[data-mode="plain"]');
+    const mission = tab.locator('.mission');
+    await mission.locator('.opt').filter({ hasText: 'Usually silent' }).click();
+    if (await mission.locator('.prompt').textContent() !== 'h' || !await mission.locator('.verdict-good').count() ||
+        !exception(await mission.locator('.feedback .why').textContent())) {
+      fail('the h drill does not accept the usual rule and explain the loanword exception');
+    } else pass('the h drill accepts the usual rule and explains the loanword exception');
+    await context.close();
+  }
+
   /* Final consonant groups follow a different stress default from vowel + s. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
