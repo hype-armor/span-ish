@@ -93,7 +93,7 @@ window.MX.suffixes = [
     re: /(ize|ise|yze|yse)$/i,
     tail: "izar",
     ex: [["organize", "organizar"], ["analyze", "analizar"], ["memorize", "memorizar"]],
-    note: "A regular -ar verb, so it conjugates with no surprises."
+    note: "These verbs take regular -ar endings, but z changes to c before e: organizar → organicé (yo in the preterite)."
   },
   {
     en: "-able / -ible",
