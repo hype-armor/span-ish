@@ -101,7 +101,7 @@ export function MissionResult({ region, stage, outcome, onRestart, onExit, motio
             <span className="mission-mode">{MODES[stage.mode].name}</span>
             <span className="mission-where">{region.name}</span>
           </div>
-          <div className="mission-count" aria-hidden="true">✓</div>
+          <div className="mission-count" aria-hidden="true" style={won === false ? { visibility: "hidden" } : undefined}>✓</div>
         </div>
       </header>
 
