@@ -1019,7 +1019,15 @@ export const CODEX = {
             {connectors.map((c) => (
               <tr key={c.p}>
                 <td className="key">
-                  <span className="row-flex">{c.p}<Speak text={c.p} speak={speak} /></span>
+                  {c.audioForms ? (
+                    <span className="connector-forms">
+                      {c.audioForms.map((form) => (
+                        <span className="row-flex" key={form}>{form}<Speak text={form} speak={speak} /></span>
+                      ))}
+                    </span>
+                  ) : (
+                    <span className="row-flex">{c.p}<Speak text={c.p} speak={speak} /></span>
+                  )}
                 </td>
                 <td className="dim">{c.m}</td>
                 <td className="dim">{c.u}</td>

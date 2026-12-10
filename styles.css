@@ -841,6 +841,7 @@ td .small, .mono.small { font-size: 12px; }
 .pill-acc { background: var(--accent-tint); color: var(--accent); }
 .pill-pri { background: var(--primary-tint); color: var(--primary); }
 .row-flex { display: flex; align-items: center; gap: 8px; }
+.connector-forms { display: grid; gap: 4px; }
 
 .speak {
   appearance: none; background: none; border: 1px solid var(--line); border-radius: 50%;
