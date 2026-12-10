@@ -139,8 +139,8 @@ export function stagesFor(region) {
 
 /* ---------- mastery, which is what the level is made of ---------- */
 
-/* An item's standing, read straight off its scheduling state. `shaky` is a
-   card that has lapsed back to zero: it has been met, and it is not learned. */
+/* An item's standing, read straight off its scheduling state. A `shaky` card
+   has been answered but has no current streak of correct answers. */
 export function rankOf(item) {
   if (!item || (item.right || 0) + (item.wrong || 0) === 0) return "unseen";
   if (item.streak === 0) return "shaky";
