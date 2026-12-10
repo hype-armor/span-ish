@@ -3245,6 +3245,41 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Shift+Space is not the global Next shortcut. */
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      Math.random = () => 0;
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    const number = mission.locator('.mission-count');
+    const input = mission.getByRole('textbox', { name: 'Your answer' });
+    const feedback = mission.locator('.verdict-text');
+    for (const [question, answer, advanceKey] of [['nation', 'nación', 'Space'], ['decision', 'decisión', 'Enter']]) {
+      if (await mission.locator('.prompt').textContent() !== question) fail(`the shortcut test did not draw ${question}`);
+      await input.fill(answer);
+      await input.press('Enter');
+      const before = await number.textContent();
+      const verdict = await feedback.textContent();
+      await tab.keyboard.press('Shift+Space');
+      if (await number.textContent() !== before || !await feedback.isVisible() || await feedback.textContent() !== verdict) {
+        fail(`Shift+Space advanced past the feedback for ${question}`);
+        break;
+      }
+      await tab.keyboard.press(advanceKey);
+      const after = await number.textContent();
+      if (parseInt(after, 10) !== parseInt(before, 10) + 1 || await feedback.isVisible()) fail(`${advanceKey} did not advance exactly once`);
+      else pass(`Shift+Space keeps ${question} feedback open; ${advanceKey} advances once`);
+    }
+    await context.close();
+  }
+
   /* Correct spellings are equal across case, Unicode composition, and optional punctuation. */
   {
     const context = await browser.newContext();
@@ -4014,6 +4049,14 @@ async function assertScrolls(page, where) {
       await tab.waitForTimeout(300);
       const state = await tab.$eval('.mission-body', (el) => ({ scrolled: el.scrollTop > 0, answered: el.closest('.mission').dataset.answered }));
       if (!state.scrolled || state.answered !== 'true') fail(`Space did not scroll the answered card at ${viewport.width}×${viewport.height}`);
+      const before = await tab.$eval('.mission-body', (el) => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+      });
+      await tab.keyboard.press('Shift+Space');
+      await tab.waitForFunction((before) => document.querySelector('.mission-body').scrollTop < before, before);
+      if (await tab.locator('.mission').getAttribute('data-answered') !== 'true') fail('Shift+Space advanced instead of scrolling the feedback up');
+      else pass('Shift+Space scrolls focused overflow feedback up without advancing');
     }
     const reached = await tab.$eval('.mission-body', (el) => {
       el.scrollTop = el.scrollHeight;
