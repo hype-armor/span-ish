@@ -3779,21 +3779,37 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'Back to the map', exact: true }).click();
     await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
     await tab.click('.stage-btn[data-mode="plain"]');
+    await tab.addStyleTag({ content: '.opt, .ambush-opt, .answer-input { transition: none !important; }' });
+    const checkAnswerContrast = async (control, label, scheme) => {
+      if (await control.count() !== 1 || !await control.isDisabled()) {
+        fail(`${label} is missing or enabled after an answer`);
+        return;
+      }
+      const colors = await control.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.webkitTextFillColor || style.color, style.backgroundColor];
+      });
+      const ratio = contrast(...colors);
+      const result = `${label} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+      if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+      else pass(result);
+    };
     const words = await tab.evaluate(() => Object.fromEntries(window.MX.mexicanismos.map((row) => [row.en, row.mx])));
     for (const isCorrect of [true, false]) {
       const prompt = await tab.locator('.mission .prompt').textContent();
       const answer = words[prompt];
       if (!answer) throw new Error(`missing La Calle answer for ${prompt}`);
-      if (isCorrect) {
-        await tab.getByRole('textbox', { name: 'Your answer', exact: true }).fill(answer);
-        await tab.getByRole('button', { name: 'Check', exact: true }).click();
-      } else await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      await tab.getByRole('textbox', { name: 'Your answer', exact: true }).fill(isCorrect ? answer : 'zzzz');
+      await tab.getByRole('button', { name: 'Check', exact: true }).click();
+      const state = isCorrect ? 'right' : 'wrong';
+      const submitted = tab.locator(`.answer-input[data-s="${state}"]`);
       const message = tab.locator('.verdict-text');
       const expected = isCorrect ? 'Correct' : `The answer is ${answer}`;
       if (await message.textContent() !== expected) fail(`mission feedback does not say “${expected}”`);
       for (const scheme of ['light', 'dark']) {
         await tab.emulateMedia({ colorScheme: scheme });
         await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        await checkAnswerContrast(submitted, `${state} submitted text`, scheme);
         const segments = isCorrect ? [message] : [message, message.locator('.mono')];
         for (const [i, segment] of segments.entries()) {
           const ratio = contrast(...await segment.evaluate(onSolidBackground));
@@ -3803,6 +3819,24 @@ async function assertScrolls(page, where) {
         }
       }
       if (isCorrect) await tab.getByRole('button', { name: 'Next', exact: true }).click();
+    }
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    await tab.getByRole('button', { name: 'Back to the map', exact: true }).click();
+    await tab.click('.map-cell:has(.node-label:text-is("El o La")) .node');
+    for (const [mode, selector] of [['plain', '.opt'], ['ambush', '.ambush-opt']]) {
+      await tab.click(`.stage-btn[data-mode="${mode}"]`);
+      const noun = await tab.locator('.mission .prompt').textContent();
+      const article = await tab.evaluate((word) => window.MX.genderNouns.find(([noun]) => noun === word)?.[1], noun);
+      if (!article) throw new Error(`missing gender article for ${noun}`);
+      await tab.locator(selector).filter({ hasText: article === 'el' ? /la$/ : /el$/ }).click();
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        for (const state of ['right', 'wrong']) {
+          await checkAnswerContrast(tab.locator(`${selector}[data-s="${state}"]`), `${mode} ${state} choice`, scheme);
+        }
+      }
+      await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
     }
     await context.close();
   }
