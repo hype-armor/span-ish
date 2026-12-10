@@ -1301,6 +1301,87 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Long Codex headings must wrap without displacing the chapter controls. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
+    const heading = tab.getByRole('heading', { name: 'Four verbs change meaning, not just tense', exact: true });
+    const scroller = tab.locator('.codex .scroll-box');
+    for (const scale of [1, 2]) {
+      const result = await heading.evaluate((el, scale) => {
+        const initialSize = parseFloat(getComputedStyle(el).fontSize);
+        el.style.setProperty('transition', 'none', 'important');
+        if (scale !== 1) el.style.fontSize = `${initialSize * scale}px`;
+        const box = el.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = [...range.getClientRects()];
+        const codex = el.closest('.codex');
+        const footer = codex.querySelector('.screen-foot').getBoundingClientRect();
+        const body = codex.querySelector('.scroll-box').getBoundingClientRect();
+        const dock = document.querySelector('.dock').getBoundingClientRect();
+        return {
+          correctSize: parseFloat(getComputedStyle(el).fontSize) === initialSize * scale,
+          fullTitle: lines.length > 0 && lines.every((line) => line.left >= box.left - 1 && line.right <= box.right + 1 &&
+            line.top >= box.top - 1 && line.bottom <= box.bottom + 1),
+          bodyVisible: body.height > 0 && box.bottom <= body.top,
+          footerVisible: footer.top >= body.bottom && footer.bottom <= dock.top + 1,
+        };
+      }, scale);
+      if (!result.correctSize || !result.fullTitle || !result.bodyVisible || !result.footerVisible) {
+        fail(`the Codex heading or navigation clips at ${scale * 100}%: ${JSON.stringify(result)}`);
+      } else pass(`the full Codex heading and footer fit at ${scale * 100}%`);
+    }
+    await tab.waitForSelector('.codex .scroll-box[tabindex="0"]');
+    await scroller.press('End');
+    await tab.waitForFunction(() => {
+      const box = document.querySelector('.codex .scroll-box');
+      return box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+    });
+    await tab.getByRole('button', { name: '‹ Back', exact: true }).press('Enter');
+    if (await heading.count()) fail('the Codex footer cannot navigate at 200% heading size');
+    else pass('the enlarged Codex keeps keyboard body scrolling and chapter navigation');
+
+    await tab.setViewportSize({ width: 280, height: 360 });
+    await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
+    const exit = tab.getByRole('button', { name: 'Back to the region', exact: true });
+    const titleBox = tab.getByRole('region', { name: 'Chapter heading', exact: true });
+    await exit.focus();
+    await tab.keyboard.press('Tab');
+    const titleFocused = await titleBox.evaluate((el) => el === document.activeElement);
+    const exitBefore = await exit.boundingBox();
+    await tab.keyboard.press('End');
+    await tab.waitForFunction(() => {
+      const box = document.querySelector('.codex .screen-title');
+      return box.scrollTop > 0 && box.scrollTop + box.clientHeight >= box.scrollHeight - 1;
+    });
+    const exitAfter = await exit.boundingBox();
+    const short = await heading.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lastLine = [...range.getClientRects()].at(-1);
+      const title = el.closest('.screen-title').getBoundingClientRect();
+      const body = document.querySelector('.codex .scroll-box').getBoundingClientRect();
+      const footer = document.querySelector('.codex .screen-foot').getBoundingClientRect();
+      const dock = document.querySelector('.dock').getBoundingClientRect();
+      return lastLine.top >= title.top - 1 && lastLine.bottom <= title.bottom + 1 &&
+        body.height > 0 && footer.bottom <= dock.top + 1;
+    });
+    if (!short || !titleFocused || exitBefore.y !== exitAfter.y) fail('the enlarged heading, exit, or footer is unreachable at 280×360');
+    else pass('an enlarged Codex heading can scroll while the exit and footer stay reachable at 280×360');
+    await tab.getByRole('button', { name: '‹ Back', exact: true }).press('Enter');
+    if (await heading.count() || await tab.locator('.codex .screen-title').evaluate((el) => el.scrollTop !== 0)) {
+      fail('the Codex footer cannot navigate or reset title scrolling at 280×360');
+    }
+    await context.close();
+  }
+
   /* At 200% text size, the definition must scroll without moving Close. */
   for (const [width, inset] of [[320, 0], [280, 47]]) {
     const context = await browser.newContext({ viewport: { width, height: 568 }, reducedMotion: 'reduce' });

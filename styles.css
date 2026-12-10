@@ -142,11 +142,18 @@ body {
 .screen-title h2 {
   margin: 1px 0 0; font-size: clamp(17px, 4.2vw, 21px); font-weight: 800;
   letter-spacing: -.02em; line-height: 1.15;
-  /* Two lines, then clipped. A codex entry's title is a sentence fragment and
-     truncating it at one line loses the half that says what it is about. */
+}
+.screen:not(.codex) .screen-title h2 {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   overflow: hidden;
 }
+/* Let an oversized Codex title scroll without moving the exit or footer. */
+.codex .screen-top { flex-shrink: 1; min-height: 0; }
+.codex .screen-body { min-height: min(6rem, 25%); }
+.codex .screen-title { align-self: stretch; align-content: safe center; overflow-y: auto; }
+.codex .screen-title h2 { overflow-wrap: anywhere; }
+.codex .screen-title:focus-visible,
+.codex .screen-title h2:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 .region-glyph { color: var(--accent); margin-right: 8px; }
 .entry-count, .region-pct {
   flex: none; font-size: 12.5px; font-weight: 700; color: var(--faint);
