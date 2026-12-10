@@ -110,7 +110,7 @@ export function TodayScreen({ game, progress, summary, now, onRegion }) {
               ["mature", "mature", "21+ days"],
               ["solid", "solid", "8+ days"],
               ["learning", "learning", "under a week"],
-              ["shaky", "shaky", "lapsed to zero"],
+              ["shaky", "shaky", "no correct streak"],
               ["unseen", "unmet", "never asked"],
             ].map(([key, label, note]) => (
               <div className="rank-row" key={key}>

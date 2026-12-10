@@ -873,14 +873,27 @@ async function assertScrolls(page, where) {
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.items['rul:sfx:-tion'] = { right: 3, wrong: 0, streak: 3, ease: 2.4, interval: 21, due: 1, last: 1, lapses: 0 };
-    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
     const tab = await context.newPage();
     await tab.goto(base + '/index.html');
+    const expectedUnmet = await tab.evaluate(async (save) => {
+      const { record, DAY } = await import('./src/lib/srs.js');
+      const { ALL_IDS } = await import('./src/lib/decks.js');
+      const now = Date.now();
+      save.items['mex:carro'] = record(undefined, false, now);
+      save.items['mex:celular'] = record(record(undefined, true, now - 3 * DAY), false, now);
+      localStorage.setItem('mx-pwa:mx:progress', JSON.stringify(save));
+      return ALL_IDS.length - Object.keys(save.items).length;
+    }, save);
+    await tab.reload();
     await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
     const ranks = tab.locator('.ranks');
-    const mature = ranks.locator('.rank-row').filter({ has: tab.getByText('mature', { exact: true }) });
-    const notes = ['60+ days', '21+ days', '8+ days', 'under a week', 'lapsed to zero', 'never asked'];
-    if (await mature.locator('.rank-n').textContent() !== '1') fail('Today reports the wrong mature count');
+    const row = (name) => ranks.locator('.rank-row').filter({ has: tab.getByText(name, { exact: true }) });
+    const count = (name) => row(name).locator('.rank-n').textContent();
+    const notes = ['60+ days', '21+ days', '8+ days', 'under a week', 'no correct streak', 'never asked'];
+    if (await count('mature') !== '1') fail('Today reports the wrong mature count');
+    if (await count('shaky') !== '2' || await row('shaky').locator('.rank-note').textContent() !== 'no correct streak' ||
+        await count('unmet') !== String(expectedUnmet)) fail('Today does not distinguish first and later misses from unmet cards');
+    else pass('Today counts both missed cards as shaky without implying a previous success');
     for (const [width, height, scale] of [[390, 844, 1], [320, 568, 2], [800, 720, 1]]) {
       await tab.setViewportSize({ width, height });
       const state = await ranks.evaluate((el, factor) => {
