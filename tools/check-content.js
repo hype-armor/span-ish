@@ -213,6 +213,7 @@ requireFields("xSounds", ["w", "s", "ex", "n"]);
 requireUnique("xSounds", "the sound", (r) => r.s);
 requireFields("stressRules", ["cond", "rule", "ex"], { min: 3 });
 requireUnique("stressRules", "the condition", (r) => r.cond);
+requireUnique("stressRules", "the card key", (r) => r.key ?? r.cond);
 requireFields("dictation", ["w", "hint"]);
 requireUnique("dictation", "the word", (r) => r.w);
 

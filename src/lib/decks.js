@@ -165,7 +165,7 @@ function soundDeck() {
   }));
 
   const stressCards = stressRules.map((r) => ({
-    id: "str:" + r.cond, kind: "mc", mod: "sound",
+    id: "str:" + (r.key ?? r.cond), kind: "mc", mod: "sound",
     q: r.cond, sub: "Where does the stress fall?", a: r.rule,
     opts: shuffle(stressRules.map((o) => o.rule)), why: r.ex,
   }));

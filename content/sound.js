@@ -46,14 +46,17 @@ window.MX.xSounds = [
 
 window.MX.stressRules = [
   {
-    cond: "Ends in a vowel, n, or s",
+    // Keep saved card keys when the conditions change.
+    key: "Ends in a vowel, n, or s",
+    cond: "Ends in a vowel, or in n or s after a vowel",
     rule: "Stress the second-to-last syllable",
     ex: "CA-sa, HA-blan, LI-bros"
   },
   {
-    cond: "Ends in any other consonant",
+    key: "Ends in any other consonant",
+    cond: "Ends in a single consonant other than n or s, or in a consonant group",
     rule: "Stress the last syllable",
-    ex: "ha-BLAR, ciu-DAD, es-pa-ÑOL"
+    ex: "ha-BLAR, ciu-DAD, es-pa-ÑOL, ro-BOTS"
   },
   {
     cond: "Carries a written accent",

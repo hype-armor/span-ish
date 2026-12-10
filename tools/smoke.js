@@ -2755,6 +2755,51 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Final consonant groups follow a different stress default from vowel + s. */
+  {
+    const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    };
+    await openRegion();
+    await tab.click('.codex-link');
+    await tab.getByRole('button', { name: 'Stress', exact: true }).click();
+    const cases = [
+      ['Ends in a vowel, n, or s', 'n or s after a vowel', 'LI-bros', 'Stress the second-to-last syllable'],
+      ['Ends in any other consonant', 'a consonant group', 'ro-BOTS', 'Stress the last syllable'],
+    ];
+    for (const [, ending, example, answer] of cases) {
+      // The Codex and drill use the same condition, answer, and example.
+      const codex = tab.locator('.codex-body .card').filter({ hasText: example });
+      const text = await codex.textContent();
+      if (!text.includes(ending) || !text.includes(answer)) fail(`the El Oído Codex gives the wrong stress rule for ${example}`);
+      else pass(`the El Oído Codex explains the stress in ${example}`);
+    }
+    for (const [key, ending, example, answer] of cases) {
+      await openRegion();
+      await tab.evaluate(async (key) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const pool = poolFor('sound', 'plain');
+        const index = pool.findIndex((card) => card.id === 'str:' + key);
+        if (index < 0) throw new Error(`missing saved stress card ID: ${key}`);
+        Math.random = () => (index + 0.5) / pool.length;
+      }, key);
+      await tab.click('.stage-btn[data-mode="plain"]');
+      const mission = tab.locator('.mission');
+      await mission.locator('.opt').filter({ hasText: answer }).click();
+      if (!(await mission.locator('.prompt').textContent()).includes(ending) ||
+          !await mission.locator('.verdict-good').count() ||
+          !(await mission.locator('.feedback .why').textContent()).includes(example)) {
+        fail(`the El Oído drill did not grade or explain the stress rule for ${example}`);
+      } else pass(`the El Oído drill accepts and explains the stress rule for ${example}`);
+    }
+    await context.close();
+  }
+
   /* The accent definition must explain the distinction tested by the card. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 568 } });
