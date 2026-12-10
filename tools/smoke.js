@@ -4535,6 +4535,8 @@ async function assertScrolls(page, where) {
     save.game.today.key = '2026-12-08';
     save.game.streak = { count: 3, best: 3, last: '2026-12-07', freezes: 1 };
     save.reviews.new = { right: 1, wrong: 0 };
+    save.reviews['1-3'] = { right: 15, wrong: 4 };
+    save.reviews['4-9'] = { right: 16, wrong: 4 };
     save.scores.rules = { right: 1, total: 1, best: 1 };
     for (const id of ['mex:carro', 'mex:celular']) {
       save.items[id] = { right: 0, wrong: 1, streak: 0, interval: 0, due: 0, last: 0, ease: 2.18, lapses: 1 };
@@ -4603,6 +4605,19 @@ async function assertScrolls(page, where) {
         const result = `${screen} table headers have ${worst.toFixed(2)}:1 contrast in ${scheme} mode`;
         if (!colors.length || worst < 4.5) fail(`${result}; need at least 4.5:1`);
         else pass(result);
+        if (screen === 'Lab') {
+          for (const [band, total, label] of [['1–3 days', '19', '79% · too few'], ['4–9 days', '20', '80%']]) {
+            const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: band, exact: true }) });
+            const cells = row.getByRole('cell');
+            if (await cells.nth(1).textContent() !== total || await cells.nth(2).textContent() !== label) {
+              fail(`Lab does not show the expected count and Held label for ${band}`);
+            }
+            const ratio = contrast(...await cells.nth(2).evaluate(onSolidBackground));
+            const result = `Lab ${label} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+            if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+            else pass(result);
+          }
+        }
       }
     }
     await tab.click('.dock-btn[aria-label^="Ruta"]');
