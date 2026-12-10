@@ -74,7 +74,7 @@ window.MX.sentenceDictation = [
   {
     s: "Hace mucho calor hoy, ¿verdad?",
     t: "It's very hot today, isn't it?",
-    hint: "Two silent h's, and hace opens with a c that is not a k",
+    hint: "The h is silent in hace and hoy, so hace starts with an a sound. In Mexico, c before e sounds like s",
   },
   {
     s: "Mi carro no quiso arrancar esta mañana.",

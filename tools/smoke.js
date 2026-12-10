@@ -4065,6 +4065,21 @@ async function assertScrolls(page, where) {
     if (!await mission.locator('.verdict-good').count() || !(await tab.evaluate(() => window.ySpeech)).includes(sentence)) {
       fail('By Ear no longer plays or accepts the hoy sentence');
     } else pass('By Ear still plays and accepts the hoy sentence');
+    const hint = await mission.locator('.feedback .why').textContent();
+    if (!hint.includes('h is silent in hace and hoy, so hace starts with an a sound. In Mexico, c before e sounds like s.')) {
+      fail('By Ear does not identify the first sound in hace and the sound of c before e');
+    } else pass('By Ear distinguishes the first sound in hace from c before e');
+    const explanation = mission.locator('.feedback .why');
+    await explanation.scrollIntoViewIfNeeded();
+    const readable = await explanation.evaluate((el) => {
+      const frame = el.closest('.mission-body').getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = [...range.getClientRects()];
+      return lines.length > 0 && lines.every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+        line.top >= frame.top - 1 && line.bottom <= frame.bottom + 1);
+    });
+    if (!readable) fail('the hace dictation explanation is not fully reachable at 280×600');
     await context.close();
   }
 
