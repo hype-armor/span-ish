@@ -283,6 +283,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
 
       if (answered && (e.key === "Enter" || e.key === " ")) {
         if (e.repeat) return;
+        /* Keep Shift+Space available for native backward scrolling. */
+        if (e.key === " " && e.shiftKey) return;
         /* Space scrolls the focused feedback region when it overflows. */
         if (e.key === " " && e.target === bodyRef.current && bodyRef.current.scrollHeight > bodyRef.current.clientHeight) return;
         if (document.activeElement && document.activeElement.tagName === "BUTTON") return;
