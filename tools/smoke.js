@@ -4007,6 +4007,48 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A trigger can point to different moods depending on its meaning. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 360 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+    await tab.locator('.codex-link').click();
+    for (const [phrase, mood] of [['cuando (still to happen)', 'Subjunctive'], ['cuando (routine or past)', 'Indicative']]) {
+      const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: phrase, exact: true }) });
+      if (await row.getByRole('cell', { name: mood, exact: true }).count() !== 1) fail(`the trigger table lost the ${mood} reading of ${phrase}`);
+    }
+    await tab.getByRole('button', { name: 'In the past', exact: true }).press('Enter');
+    const link = tab.getByRole('button', { name: 'trigger', exact: true });
+    await link.press('Enter');
+    const dialog = tab.getByRole('dialog', { name: 'trigger', exact: true });
+    const definition = await dialog.locator('.gloss-what').textContent();
+    const example = dialog.locator('.gloss-ex');
+    const text = await example.textContent();
+    if (!/Some require a particular mood.*meaning in context matters/s.test(definition) ||
+        !/Cuando llegues, avísame.*future arrival → subjunctive.*Cuando llego a casa, ceno.*routine → indicative/s.test(text)) {
+      fail('the trigger glossary does not distinguish required mood from context-dependent mood');
+    } else pass('the trigger glossary contrasts future and habitual cuando without changing the table');
+    await example.scrollIntoViewIfNeeded();
+    const reachable = await example.evaluate((el) => {
+      const frame = el.closest('.gloss-card').getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const lines = [...range.getClientRects()];
+      return lines.length > 0 && lines.every((rect) => rect.left >= frame.left - 1 && rect.right <= frame.right + 1 &&
+        rect.top >= Math.max(0, frame.top) - 1 && rect.bottom <= Math.min(innerHeight, frame.bottom) + 1);
+    });
+    if (!reachable) fail('the trigger examples are not reachable at 280×360');
+    const close = dialog.getByRole('button', { name: 'Close', exact: true });
+    await close.press('Enter');
+    await dialog.waitFor({ state: 'hidden' });
+    if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the trigger glossary does not return keyboard focus');
+    await assertPageFixed(tab, 'the trigger glossary');
+    await context.close();
+  }
+
   /* A long Los Cimientos card must not paint its choices over feedback.
      When space is short, the full feedback must be reachable by scrolling. */
   for (const viewport of [{ width: 360, height: 640 }, { width: 320, height: 568 }, { width: 740, height: 360 }]) {
