@@ -4670,6 +4670,20 @@ async function assertScrolls(page, where) {
       }
     }
     await assertPageFixed(tab, 'Ruta with both HUD counts at 280×600');
+    await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
+    const regionDue = tab.locator('.region-screen .meter-legend .due-flag');
+    if (await regionDue.textContent() !== '2 due') fail('the region mastery legend shows the wrong due count');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const [part, element] of [['number', regionDue.locator('b')], ['label', regionDue]]) {
+        const ratio = contrast(...await element.evaluate(onSolidBackground));
+        const result = `the region due ${part} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'La Calle region mastery legend at 280×600');
     await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
     for (const scheme of ['light', 'dark']) {
       await tab.emulateMedia({ colorScheme: scheme });

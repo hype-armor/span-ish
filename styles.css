@@ -356,7 +356,7 @@ body {
   font-size: 11.5px; color: var(--faint); font-weight: 600;
 }
 .meter-legend b { color: var(--ink); font-weight: 800; }
-.due-flag b { color: var(--accent); }
+.meter-legend .due-flag, .meter-legend .due-flag b { color: var(--hud-amber-text); }
 
 .codex-link {
   display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
