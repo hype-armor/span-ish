@@ -2581,6 +2581,42 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Read the Codex normally when there is no usable speech synthesis API. */
+  for (const unavailable of ['speechSynthesis', 'SpeechSynthesisUtterance', 'getVoices']) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 360 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript(({ save, unavailable }) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      if (unavailable === 'getVoices') window.speechSynthesis.getVoices = undefined;
+      else Reflect.deleteProperty(window, unavailable);
+    }, { save: UNLOCKED, unavailable });
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const memberType = await tab.evaluate((key) => typeof (key === 'getVoices' ? window.speechSynthesis[key] : window[key]), unavailable);
+    if (memberType !== 'undefined') throw new Error(`failed to remove ${unavailable}`);
+    await tab.click('.map-cell:has(.node-label:text-is("La Plática")) .node');
+    await tab.click('.codex-link');
+    const codex = tab.locator('.codex');
+    const notice = codex.getByText('Audio playback is unavailable in this browser.', { exact: true });
+    const example = codex.getByRole('cell', { name: 'de hecho', exact: true });
+    const readable = async (item) => {
+      if (await item.count() !== 1 || !await item.isVisible()) return false;
+      await item.scrollIntoViewIfNeeded();
+      return item.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const pane = el.closest('.scroll-box').getBoundingClientRect();
+        return rect.top >= pane.top - 1 && rect.bottom <= pane.bottom + 1;
+      });
+    };
+    if (!await readable(notice) || await codex.getByRole('button', { name: /^Play / }).count() ||
+        !await readable(example)) fail(`Codex audio or examples are incorrect without ${unavailable}`);
+    else pass(`the Codex explains unavailable audio and retains examples without ${unavailable}`);
+    await assertPageFixed(tab, 'the Codex without lesson audio');
+    await codex.getByRole('button', { name: 'Back to the region', exact: true }).click();
+    await tab.locator('.region-screen').waitFor();
+    await context.close();
+  }
+
   /* Each spoken form has its own control in the shared connector row. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
@@ -2590,6 +2626,7 @@ async function assertScrolls(page, where) {
       window.connectorSpeech = [];
       window.speechSynthesis.speak = (utterance) => window.connectorSpeech.push(utterance.text);
       window.speechSynthesis.cancel = () => {};
+      window.speechSynthesis.getVoices = () => [];
     }, UNLOCKED);
     const tab = await context.newPage();
     await tab.goto(base + '/index.html');
@@ -2616,6 +2653,9 @@ async function assertScrolls(page, where) {
       await pos.click();
     }
     const deHecho = tab.getByRole('button', { name: 'Play de hecho', exact: true });
+    if (await tab.getByText('Audio playback is unavailable in this browser.', { exact: true }).count()) {
+      fail('the Codex reports unavailable audio despite a supported speech API');
+    }
     if (await tab.getByRole('row').filter({ has: deHecho }).getByRole('button').count() !== 1) {
       fail('the de hecho row no longer has one playback control');
     } else await deHecho.click();

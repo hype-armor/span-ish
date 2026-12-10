@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useLayoutEffect } from "../react.js";
 import { Scroll } from "../components/Scroll.jsx";
 import { entriesFor } from "../codex/entries.jsx";
+import { hasSpeechSynthesis } from "../lib/speech.js";
 
 /* The reference material for one region, one entry at a time.
  *
@@ -52,6 +53,7 @@ export function CodexScreen({ region, speak, onExit }) {
 
   if (!entry) return null;
   const Body = entry.Body;
+  const audioAvailable = hasSpeechSynthesis();
   const step = (delta, button) => {
     const next = Math.max(0, Math.min(entries.length - 1, at + delta));
     if (next === at) return;
@@ -79,8 +81,9 @@ export function CodexScreen({ region, speak, onExit }) {
 
       <div className="screen-body">
         <Scroll label={entry.title} key={entry.id}>
+          {!audioAvailable && <p className="lede">Audio playback is unavailable in this browser.</p>}
           <div className="codex-body">
-            <Body speak={speak} />
+            <Body speak={audioAvailable ? speak : null} />
           </div>
         </Scroll>
       </div>
