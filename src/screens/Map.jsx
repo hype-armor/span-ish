@@ -1,4 +1,4 @@
-import React from "../react.js";
+import React, { useRef } from "../react.js";
 import { REGIONS, unlockedRegions, stagesFor, regionMastery, stagesCleared } from "../lib/game.js";
 import { idsForMod } from "../lib/decks.js";
 import { dueCount } from "../lib/srs.js";
@@ -29,9 +29,13 @@ const RADIUS = 15.9155; // a circle with a circumference of 100, so dasharray is
 
 export function MapScreen({ game, progress, now, onRegion }) {
   const open = unlockedRegions(game);
+  const arenaLocked = !open.has("arena");
+  const arenaHelp = useRef(null);
 
   const cells = REGIONS.map((region, i) => ({ region, ...cellFor(i) }));
-  const rows = Math.max(...cells.map((c) => c.row)) + 1;
+  // Use the empty cell next to La Arena without adding a row to the current map.
+  const hintCell = cellFor(cells.length);
+  const rows = Math.ceil((cells.length + Number(arenaLocked)) / COLUMNS);
 
   /* The path runs through the middle of each cell. The viewBox is the grid
      itself, stretched rather than scaled, so the line lands on the nodes at
@@ -50,7 +54,7 @@ export function MapScreen({ game, progress, now, onRegion }) {
           <polyline points={points} />
         </svg>
 
-        <div className="map-grid" style={{ gridTemplateRows: `repeat(${rows}, 1fr)` }}>
+        <div className="map-grid" style={{ gridTemplateRows: `repeat(${rows}, minmax(0, 1fr))` }}>
           {cells.map(({ region, row, column }) => {
             const unlocked = open.has(region.id);
             const ids = idsForMod(region.mod);
@@ -73,6 +77,7 @@ export function MapScreen({ game, progress, now, onRegion }) {
                   data-endless={!!region.endless}
                   disabled={!unlocked}
                   onClick={() => onRegion(region)}
+                  aria-describedby={region.id === "arena" && arenaLocked ? "arena-unlock-hint" : undefined}
                   aria-label={
                     unlocked
                       ? `${region.name}, ${region.en}. ${percent} per cent held, ${done} of ${total} missions cleared${due ? `, ${due} due` : ""}`
@@ -105,6 +110,24 @@ export function MapScreen({ game, progress, now, onRegion }) {
               </div>
             );
           })}
+          {arenaLocked && (
+            <div className="map-cell" style={{ gridRow: hintCell.row + 1, gridColumn: hintCell.column + 1 }}>
+              <button
+                className="map-arena-help"
+                aria-haspopup="dialog"
+                onClick={() => arenaHelp.current.showModal()}
+              >
+                Arena help
+              </button>
+              <dialog ref={arenaHelp} className="map-arena-dialog" aria-labelledby="arena-help-title" aria-describedby="arena-unlock-hint">
+                <h2 id="arena-help-title">Unlock La Arena</h2>
+                <p id="arena-unlock-hint">Clear 2 missions in each of any 4 regions.</p>
+                <form method="dialog">
+                  <button className="btn ghost" autoFocus>Close</button>
+                </form>
+              </dialog>
+            </div>
+          )}
         </div>
       </div>
     </div>
