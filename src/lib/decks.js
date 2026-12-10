@@ -280,9 +280,9 @@ function subjunctiveDeck() {
     q: t.p, sub: `${t.m} · what follows?`,
     a: t.s === "either" ? "Either mood" : t.s ? "Subjunctive" : "Indicative",
     opts: t.s === "either" ? ["Indicative only", "Either mood"] : ["Subjunctive", "Indicative"],
-    why: t.s === "either" ? t.note : t.s
+    why: t.note ?? (t.s
       ? "Forces the subjunctive — add it to the trigger list."
-      : "Takes the indicative: it asserts something real or known.",
+      : "Takes the indicative: it asserts something real or known."),
   }));
 
   /* The wrong answer is always the other real form, never something you
