@@ -383,6 +383,7 @@ requireFields("ruleVerbForms", ["q", "a", "why"], { min: 4 });
 requireUnique("ruleVerbForms", "the prompt", (r) => r.q);
 requireFields("ruleVerbEndings", ["q", "a", "why"], { min: 4 });
 requireUnique("ruleVerbEndings", "the prompt", (r) => r.q);
+requireUnique("ruleVerbEndings", "the card key", (r) => String(r.key ?? r.q));
 requireFields("ruleAccents", ["q", "a", "why"], { min: 4 });
 requireUnique("ruleAccents", "the prompt", (r) => r.q);
 requireFields("ruleSubjunctiveForms", ["v", "a", "why"]);

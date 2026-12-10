@@ -60,7 +60,12 @@ window.MX.ruleVerbForms = [
 
 window.MX.ruleVerbEndings = [
   { q: "Gerund of an -ar verb", a: "-ando", why: "hablando. Estoy hablando." },
-  { q: "Gerund of an -er or -ir verb", a: "-iendo", why: "comiendo, viviendo." },
+  {
+    key: "Gerund of an -er or -ir verb",
+    q: "Usual gerund ending for -er and -ir verbs",
+    a: "-iendo",
+    why: "comer → comiendo; vivir → viviendo. The verb ir is an exception: ir → yendo.",
+  },
   { q: "Past participle of an -ar verb", a: "-ado", why: "hablado. He hablado con ella." },
   { q: "Past participle of an -er or -ir verb", a: "-ido", why: "comido, vivido." }
 ];
