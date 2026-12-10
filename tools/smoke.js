@@ -3968,7 +3968,31 @@ async function assertScrolls(page, where) {
     if (leftResults.active || leftResults.cancels !== results.cancels + 1) fail('leaving results did not cancel active lesson speech');
     else pass('leaving mission results cancels active lesson speech');
 
+    const originalViewport = tab.viewportSize();
+    await tab.setViewportSize({ width: 280, height: 600 });
+    const blurb = await tab.locator('.region-blurb').textContent();
+    if (!blurb.includes('five vowel sounds') || !blurb.includes('Unstressed vowels can sound weaker in some Mexican speech')) {
+      fail('the El Oído briefing does not distinguish the five sounds from possible weakening');
+    } else pass('the El Oído briefing allows for vowel weakening');
     await tab.locator('.codex-link').click();
+    const vowelChapter = tab.locator('.codex');
+    const lede = await vowelChapter.locator('.codex-body .lede').textContent();
+    if (!await vowelChapter.getByRole('heading', { name: 'The five vowel sounds', exact: true }).isVisible() ||
+        !lede.includes('five basic vowel sounds') || !lede.includes('In some Mexican speech, unstressed vowels can sound shorter or weaker') ||
+        !lede.includes('does not routinely replace unstressed vowels with a schwa') || !lede.includes('the first sound in English about')) {
+      fail('the Five vowels chapter misstates how unstressed vowels can sound');
+    } else pass('the Five vowels chapter distinguishes weakening from routine English vowel reduction');
+    const words = ['casa', 'mesa', 'vino', 'loco', 'luna'];
+    if ((await vowelChapter.locator('.card-x').allTextContents()).join('|') !== words.join('|')) fail('the Five vowels chapter changed its examples');
+    for (const word of words) {
+      const example = vowelChapter.getByRole('button', { name: `Play ${word}`, exact: true });
+      const before = await speech();
+      await example.click();
+      const after = await speech();
+      if (after.active !== word || after.requests !== before.requests + 1) fail(`Play ${word} changed its vowel example speech`);
+    }
+    await assertPageFixed(tab, 'the Five vowels chapter at 280×600');
+    await tab.setViewportSize(originalViewport);
     await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
     const names = await tab.locator('.codex .speak').evaluateAll((buttons) => buttons.map((b) => b.getAttribute('aria-label')));
     if (names.length < 2 || names.some((name) => !name || name === 'Play audio') || new Set(names).size !== names.length) {

@@ -34,7 +34,7 @@ export const REGIONS = [
   },
   {
     id: "sound", mod: "sound", name: "El Oído", en: "The Ear", glyph: "♪",
-    blurb: "Five vowels, no reduction, no silent endings — then write down what you hear.",
+    blurb: "Learn the five vowel sounds, then write down what you hear. Unstressed vowels can sound weaker in some Mexican speech.",
     signature: "ear",
   },
   {
