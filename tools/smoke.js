@@ -2665,6 +2665,8 @@ async function assertScrolls(page, where) {
       ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tenía', 'good'],
       ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tuve', 'bad'],
       ['dos-veces', '', 'a Oaxaca dos veces el año pasado.', ['fui', 'iba'], 'fui', 'good'],
+      ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezó', 'good'],
+      ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezaba', 'bad'],
     ];
     for (const [id, start, end, options, guess, verdict] of cases) {
       await tab.goto(base + '/index.html');
@@ -2689,6 +2691,20 @@ async function assertScrolls(page, where) {
       if (!sentence.startsWith(start) || !sentence.endsWith(end) || (await choices.allTextContents()).sort().join('|') !== options.join('|')) {
         fail(`the aspect card ${id} lacks its intended context or either original choice`);
       }
+      const subtitle = mission.locator('.prompt-sub');
+      const expectedSubtitle = id === 'empezo' ? 'Actual start, not the scheduled time. Preterite or imperfect?' : 'Preterite or imperfect?';
+      if (!await subtitle.isVisible() || await subtitle.textContent() !== expectedSubtitle) {
+        fail(`the ${id} aspect card does not show its intended subtitle before grading`);
+      }
+      if (id === 'empezo') {
+        const withBlank = await mission.locator('.prompt').evaluate((el) =>
+          [...el.childNodes].map((node) => node.matches?.('.blank') ? '⌷' : node.textContent).join(''),
+        );
+        if (withBlank !== 'La película ⌷ a las ocho.' ||
+            await mission.getByRole('meter', { name: 'Mission countdown' }).getAttribute('aria-valuemax') !== '7') {
+          fail('the movie-start card did not preserve the prompt and 7-second countdown');
+        }
+      }
       await assertCardFits(tab, `the ${id} aspect prompt at 280×600`);
       await choices.getByText(guess, { exact: true }).click();
       if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${id} graded ${guess} incorrectly`);
@@ -2700,6 +2716,17 @@ async function assertScrolls(page, where) {
         }
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}tenía ${end}`) fail('the childhood fear card requests the wrong sentence audio');
+      }
+      if (id === 'empezo') {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (!why.includes('the sentence reports when the movie actually began') ||
+            !why.includes('If it described the schedule, empezaba could fit.') ||
+            !why.endsWith('The movie started at eight.')) fail('the movie-start feedback does not explain why actual start matters');
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== 'La película empezó a las ocho.') {
+          fail('the movie-start card requests the wrong sentence audio');
+        }
+        await assertCardFits(tab, `the movie-start ${verdict} feedback at 280×600`);
       }
     }
     await context.close();

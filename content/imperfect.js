@@ -94,6 +94,8 @@ window.MX.aspectContrasts = [
   },
   {
     id: "empezo", cue: "a clear starting point", mood: "pret",
+    sub: "Actual start, not the scheduled time. Preterite or imperfect?",
+    why: "Use the preterite because the sentence reports when the movie actually began. If it described the schedule, empezaba could fit.",
     sents: [{ s: "La película ___ a las ocho.", pret: "empezó", imp: "empezaba", t: "The movie started at eight." }],
   },
   {

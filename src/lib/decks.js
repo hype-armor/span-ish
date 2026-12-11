@@ -252,12 +252,13 @@ function pastDeck() {
   const aspectCards = content.aspectContrasts.map((entry) => {
     const sentence = pick(entry.sents);
     const answer = entry.mood === "pret" ? sentence.pret : sentence.imp;
+    const rationale = entry.why ?? `${entry.cue} — ${entry.mood === "pret" ? "a finished event, so the preterite" : "the state around an event, so the imperfect"}.`;
     return {
       id: "asp:" + entry.id, kind: "mc", mod: "past",
-      q: sentence.s.replace("___", BLANK), sub: "Preterite or imperfect?",
+      q: sentence.s.replace("___", BLANK), sub: entry.sub ?? "Preterite or imperfect?",
       a: answer, opts: shuffle([sentence.pret, sentence.imp]),
       audio: sentence.s.replace("___", answer),
-      why: `${entry.cue} — ${entry.mood === "pret" ? "a finished event, so the preterite" : "the state around an event, so the imperfect"}. ${sentence.t}`,
+      why: `${rationale} ${sentence.t}`,
     };
   });
 
