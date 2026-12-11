@@ -17,7 +17,7 @@ function bestScoreLabel(mode, score) {
  * because meeting new material under pressure is a bad trade; by the time you
  * reach the boss the material should be old news and the pressure is the point.
  */
-export function RegionScreen({ region, game, progress, focusCodex, onStage, onCodex, onBack }) {
+export function RegionScreen({ region, game, progress, focusCodex, focusStage, onStage, onCodex, onBack }) {
   const ids = idsForMod(region.mod);
   const mastery = regionMastery(progress.items, ids);
   const due = dueCount(progress.items, ids, Date.now());
@@ -80,6 +80,7 @@ export function RegionScreen({ region, game, progress, focusCodex, onStage, onCo
                   data-done={done}
                   aria-describedby={done ? "region-stage-cleared" : undefined}
                   disabled={!open}
+                  autoFocus={open && stage.id === focusStage}
                   onClick={() => onStage(stage)}
                 >
                   <span className="stage-n" aria-hidden="true">{done ? "✓" : open ? i + 1 : "🔒"}</span>

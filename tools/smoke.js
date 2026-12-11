@@ -693,8 +693,10 @@ async function assertScrolls(page, where) {
   if (await assertCardFits(page, "the results screen")) pass("the results screen fits");
 
   /* clearing a mission has to open the next one */
-  await page.click('.mission-foot button:has-text("Back to")');
+  await page.getByRole('button', { name: 'Back to Los Cimientos', exact: true }).press('Enter');
   await page.waitForSelector(".region-screen", { timeout: 5000 });
+  if (!await recon.evaluate((el) => el === document.activeElement)) fail('the results footer did not focus the finished mission');
+  else pass('the results footer focuses the finished mission');
   await checkFirstMissionBadge(page, true);
   const openNow = await page.$$eval(".stage-btn", (els) => els.filter((e) => !e.disabled).length);
   if (openNow < 2) fail("clearing the first mission did not open the second");
@@ -1459,6 +1461,22 @@ async function assertScrolls(page, where) {
         await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
       }
     }
+    await tab.getByRole('button', { name: 'Back to the region', exact: true }).press('Enter');
+    const recon = tab.locator('.stage-btn[data-mode="plain"]');
+    const signature = tab.locator('.stage-btn').nth(1);
+    const returnedToRecon = await recon.evaluate((el) => {
+      const button = el.getBoundingClientRect();
+      const scroll = el.closest('.scroll-box').getBoundingClientRect();
+      return el === document.activeElement && button.top >= scroll.top - 1 && button.bottom <= scroll.bottom + 1;
+    });
+    await tab.keyboard.press('Tab');
+    if (!returnedToRecon || !await signature.evaluate((el) => el === document.activeElement)) {
+      fail('the results header did not restore visible mission focus and forward Tab order at 280×600');
+    } else pass('the results header focuses the finished mission before the next stage at 280×600');
+    await recon.press('Enter');
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).press('Enter');
+    if (await recon.evaluate((el) => el === document.activeElement)) fail('leaving an active mission unexpectedly restores results focus');
+    else pass('leaving an active mission does not use results focus');
     await context.close();
   }
 

@@ -270,6 +270,7 @@ export function App() {
               game={game}
               progress={progress}
               focusCodex={view.focusCodex}
+              focusStage={view.focusStage}
               onStage={(stage) => setView({ at: "mission", region: region.id, stage: stage.id })}
               onCodex={() => setView({ at: "codex", region: region.id })}
               onBack={() => setView({ at: "map" })}
@@ -293,6 +294,7 @@ export function App() {
               canvasRef={canvasRef}
               onFinish={finishMission}
               onExit={() => setView({ at: "region", region: region.id })}
+              onResultsExit={() => setView({ at: "region", region: region.id, focusStage: view.stage })}
             />
           )}
 

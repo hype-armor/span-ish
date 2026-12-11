@@ -87,7 +87,7 @@ const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
  * recorded, a miss becomes due for review. It can be drawn again without
  * waiting, but the next round does not have to include it.
  */
-export function Mission({ region, stage, progress, onFinish, onExit, motion, canvasRef }) {
+export function Mission({ region, stage, progress, onFinish, onExit, onResultsExit, motion, canvasRef }) {
   const speak = useSpeech({ cancelOnUnmount: true });
   const mode = stage.mode;
   const { active: glossOpen } = useGlossary();
@@ -350,7 +350,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
         stage={stage}
         outcome={outcome}
         onRestart={restart}
-        onExit={onExit}
+        onExit={onResultsExit}
         motion={motion}
         canvasRef={canvasRef}
       />
