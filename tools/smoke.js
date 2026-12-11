@@ -4122,17 +4122,37 @@ async function assertScrolls(page, where) {
     if (!hint.includes('h is silent in hace and hoy, so hace starts with an a sound. In Mexico, c before e sounds like s.')) {
       fail('By Ear does not identify the first sound in hace and the sound of c before e');
     } else pass('By Ear distinguishes the first sound in hace from c before e');
-    const explanation = mission.locator('.feedback .why');
-    await explanation.scrollIntoViewIfNeeded();
-    const readable = await explanation.evaluate((el) => {
-      const frame = el.closest('.mission-body').getBoundingClientRect();
-      const range = document.createRange();
-      range.selectNodeContents(el);
-      const lines = [...range.getClientRects()];
-      return lines.length > 0 && lines.every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
-        line.top >= frame.top - 1 && line.bottom <= frame.bottom + 1);
-    });
-    if (!readable) fail('the hace dictation explanation is not fully reachable at 280×600');
+    const checkExplanationReachable = async (label) => {
+      const explanation = mission.locator('.feedback .why');
+      await explanation.scrollIntoViewIfNeeded();
+      const readable = await explanation.evaluate((el) => {
+        const frame = el.closest('.mission-body').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = [...range.getClientRects()];
+        return lines.length > 0 && lines.every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+          line.top >= frame.top - 1 && line.bottom <= frame.bottom + 1);
+      });
+      if (!readable) fail(`${label} explanation is not fully reachable at 280×600`);
+    };
+    await checkExplanationReachable('the hace dictation');
+    const rain = 'Ya está lloviendo otra vez.';
+    for (const [guess, verdict] of [[rain, 'good'], ['Ya esta lloviendo otra vez', 'good'], ['Yaestá lloviendo otra vez.', 'bad']]) {
+      await openRegion();
+      await selectCard('ear', `dics:${rain}`);
+      await tab.locator('.stage-btn[data-mode="ear"]').click();
+      await mission.getByRole('button', { name: 'Play dictation', exact: true }).click();
+      if ((await tab.evaluate(() => window.ySpeech)).join('|') !== rain) fail('By Ear did not request the original rain sentence');
+      await answer.fill(guess);
+      await answer.press('Enter');
+      if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`By Ear does not grade ${guess} as ${verdict}`);
+      const rainHint = "It's raining again. — In speech, ya and está can sound joined. In writing, keep them as two words. The v in vez sounds like b.";
+      if (await mission.locator('.feedback .why').textContent() !== rainHint) {
+        fail('By Ear does not distinguish linked ya está from written spacing');
+      }
+      await checkExplanationReachable('the ya está dictation');
+    }
+    pass('By Ear checks spaced and joined forms of ya está');
     await context.close();
   }
 

@@ -49,7 +49,7 @@ window.MX.sentenceDictation = [
   {
     s: "Ya está lloviendo otra vez.",
     t: "It's raining again.",
-    hint: "Ya está runs into one word, and v sounds like b",
+    hint: "In speech, ya and está can sound joined. In writing, keep them as two words. The v in vez sounds like b",
   },
   {
     s: "Necesito cambiar dinero.",
