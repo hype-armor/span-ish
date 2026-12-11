@@ -5316,10 +5316,10 @@ async function assertScrolls(page, where) {
         window.activeLessonSpeech = utterance;
         window.lessonSpeech.push(utterance.text);
       };
-      window.finishLessonSpeech = () => {
+      window.finishLessonSpeech = (event = 'onend') => {
         const utterance = window.activeLessonSpeech;
         window.activeLessonSpeech = null;
-        utterance?.onend?.();
+        utterance?.[event]?.();
       };
       window.speechSynthesis.cancel = () => {
         window.activeLessonSpeech = null;
@@ -5448,23 +5448,34 @@ async function assertScrolls(page, where) {
 
     const ear = tab.locator('.stage-btn[data-mode="ear"]');
     const size = Number(await ear.locator('.stage-size').textContent());
-    await ear.click();
-    for (let i = 0; i < size; i++) {
-      await tab.getByRole('button', { name: "I don't know", exact: true }).click();
-      if (i + 1 < size) await tab.getByRole('button', { name: 'Next', exact: true }).click();
+    for (const state of ['active', 'onend', 'onerror']) {
+      await ear.click();
+      for (let i = 0; i < size; i++) {
+        await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+        if (i + 1 < size) await tab.getByRole('button', { name: 'Next', exact: true }).click();
+      }
+      const beforeHearIt = await speech();
+      await tab.getByRole('button', { name: 'Hear it', exact: true }).click();
+      const replayed = await speech();
+      if (!replayed.active || replayed.requests !== beforeHearIt.requests + 1 || replayed.cancels !== beforeHearIt.cancels + 1) {
+        fail('Hear it does not replay the final dictation before results');
+      }
+      if (state !== 'active') await tab.evaluate((event) => window.finishLessonSpeech(event), state);
+      const beforeResults = await speech();
+      await tab.getByRole('button', { name: 'See results', exact: true }).click();
+      const back = tab.getByRole('button', { name: 'Back to El Oído', exact: true });
+      await back.waitFor();
+      const results = await speech();
+      if (results.active || results.requests !== beforeResults.requests || results.cancels !== beforeResults.cancels + Number(state === 'active')) {
+        fail(`opening results does not cancel only active lesson speech (${state})`);
+      } else pass(`opening results cancels only active lesson speech (${state})`);
+      await back.click();
+      await tab.waitForSelector('.region-screen');
+      const leftResults = await speech();
+      if (leftResults.active || leftResults.cancels !== beforeResults.cancels + Number(state === 'active')) {
+        fail(`leaving results requests an unexpected cancellation (${state})`);
+      }
     }
-    await play.click();
-    const beforeResults = await speech();
-    await tab.getByRole('button', { name: 'See results', exact: true }).click();
-    const back = tab.getByRole('button', { name: 'Back to El Oído', exact: true });
-    await back.waitFor();
-    const results = await speech();
-    if (!results.active || results.cancels !== beforeResults.cancels) fail('opening results changed lesson playback before exit');
-    await back.click();
-    await tab.waitForSelector('.region-screen');
-    const leftResults = await speech();
-    if (leftResults.active || leftResults.cancels !== results.cancels + 1) fail('leaving results did not cancel active lesson speech');
-    else pass('leaving mission results cancels active lesson speech');
 
     const originalViewport = tab.viewportSize();
     await tab.setViewportSize({ width: 280, height: 600 });

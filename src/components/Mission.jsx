@@ -88,7 +88,6 @@ const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
  * waiting, but the next round does not have to include it.
  */
 export function Mission({ region, stage, focusQuestion, progress, onFinish, onExit, onResultsExit, motion, canvasRef }) {
-  const speak = useSpeech({ cancelOnUnmount: true });
   const mode = stage.mode;
   const { active: glossOpen } = useGlossary();
 
@@ -114,6 +113,7 @@ export function Mission({ region, stage, focusQuestion, progress, onFinish, onEx
   const [hearts, setHearts] = useState(HEARTS[mode] || 0);
   const [flash, setFlash] = useState(null); // a damage number, briefly
   const [outcome, setOutcome] = useState(null);
+  const speak = useSpeech({ cancelOnUnmount: true, cancelWhen: !!outcome });
 
   const inputRef = useRef(null);
   const pendingCaret = useRef(null);
