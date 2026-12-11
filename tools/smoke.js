@@ -4872,6 +4872,22 @@ async function assertScrolls(page, where) {
       }
     }
     await tab.click('.dock-btn[aria-label^="Ruta"]');
+    await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'The letter x', exact: true }).click();
+    const sounds = tab.locator('.codex-body .pill-acc');
+    if ((await sounds.allTextContents()).join(', ') !== 'h, ks, s, sh') fail('The letter x has the wrong sound labels');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const sound of await sounds.all()) {
+        const ratio = contrast(...await sound.evaluate(onSolidBackground));
+        const result = `The letter x label ${await sound.textContent()} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
     await tab.click('.map-cell:has(.node-label:text-is("La Fragua")) .node');
     await tab.click('.stage-btn[data-mode="plain"]');
     const instruction = tab.locator('.mission .prompt-sub').filter({ hasText: /^Type the Spanish word$/ });

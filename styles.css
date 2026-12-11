@@ -865,6 +865,7 @@ td .small, .mono.small { font-size: 12px; }
 .pill-good { background: var(--good-tint); color: var(--good); }
 .pill-bad { background: var(--bad-tint); color: var(--bad); }
 .pill-acc { background: var(--accent-tint); color: var(--accent); }
+.x-sound-label { color: var(--hud-amber-text); }
 .pill-pri { background: var(--primary-tint); color: var(--primary); }
 .row-flex { display: flex; align-items: center; gap: 8px; }
 .connector-forms { display: grid; gap: 4px; }

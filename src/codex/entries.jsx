@@ -398,7 +398,7 @@ export const CODEX = {
                 <div className="row-flex" style={{ justifyContent: "space-between" }}>
                   <span className="card-k mono" style={{ fontSize: 14 }}>{x.w}</span>
                   <span className="row-flex">
-                    <span className="pill pill-acc">{x.s}</span>
+                    <span className="pill pill-acc x-sound-label">{x.s}</span>
                     <Speak text={x.ex} speak={speak} label={"Play " + x.ex} />
                   </span>
                 </div>
