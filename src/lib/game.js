@@ -95,7 +95,7 @@ export const MODES = {
   },
   ambush: {
     id: "ambush", name: "Emboscada", en: "Ambush",
-    note: "You have 7 seconds per choice card, starting with the first. Tap an answer or swipe left or right across the choices.",
+    note: "You have 7 seconds per choice card, starting with the first. Tap an answer or swipe left or right across the choices. Press 1 for the left choice or 2 for the right.",
   },
   forge: {
     /* Not "La Fragua": that is the region's own name, and a mission header

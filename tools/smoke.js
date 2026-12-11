@@ -4240,7 +4240,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Ambush swipes start on the choices, and tapping a choice still works. */
+  /* Ambush explains the timer and the touch and keyboard controls before entry. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true, isMobile: true });
     await noWebfont(context);
@@ -4255,7 +4255,12 @@ async function assertScrolls(page, where) {
       await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     const choices = tab.locator('.ambush-opt');
-    for (const expected of [1, 0]) {
+    for (const [control, expected, label] of [
+      ['swipe', 1, 'a right swipe across the choices'],
+      ['tap', 0, 'a tap on the left choice'],
+      ['1', 0, 'key 1 for the left choice'],
+      ['2', 1, 'key 2 for the right choice'],
+    ]) {
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
       const stage = tab.locator('.stage-btn[data-mode="ambush"]');
@@ -4264,6 +4269,10 @@ async function assertScrolls(page, where) {
       const seconds = /^You have (\d+) seconds per choice card, starting with the first\./.exec(copy)?.[1];
       if (seconds !== '7' || !/tap an answer.*swipe left or right across the choices/i.test(copy)) {
         fail('the Ambush briefing omits the first-card limit, tapping, or the swipe area');
+      }
+      const shortcut = /Press 1 for the left choice or 2 for the right\./;
+      if (!shortcut.test(copy) || !await tab.getByRole('button', { name: shortcut }).and(stage).count()) {
+        fail('the Ambush briefing omits keyboard shortcuts in its visible text or accessible name');
       }
       await note.scrollIntoViewIfNeeded();
       const fits = await note.evaluate((el) => {
@@ -4274,21 +4283,25 @@ async function assertScrolls(page, where) {
           line.left >= card.left && line.right <= card.right && line.top >= card.top && line.bottom <= card.bottom);
       });
       if (!fits) fail('the Ambush briefing clips at 280×600');
-      await stage.tap();
+      if (control === '1' || control === '2') await stage.press('Enter');
+      else await stage.tap();
       await choices.first().waitFor();
       const timer = tab.getByRole('meter', { name: 'Mission countdown', exact: true });
       if (!seconds || await timer.getAttribute('aria-valuemax') !== seconds) fail('the first Ambush card countdown does not match its briefing');
       else pass('the Ambush briefing matches the first choice card countdown');
-      if (expected === 1) {
+      if (control === 'swipe') {
         await swipeRight(tab.locator('.mission .prompt'));
         if (await tab.locator('.feedback').count()) fail('a swipe on the Ambush prompt submitted an answer');
         await swipeRight(choices.first());
-      } else await choices.first().tap();
+      } else if (control === 'tap') await choices.first().tap();
+      else await tab.keyboard.press(control);
       await tab.locator('.feedback').waitFor({ timeout: 3000 });
       const states = await choices.evaluateAll((buttons) => buttons.map((button) => button.dataset.s));
-      const selected = states.includes('wrong') ? states.indexOf('wrong') : states.indexOf('right');
-      if (selected !== expected) fail(`Ambush chose the wrong option after ${expected === 1 ? 'a right swipe' : 'a tap'}`);
-      else pass(`Ambush accepts ${expected === 1 ? 'a right swipe across the choices' : 'a tap on the left choice'}`);
+      const correct = !!await tab.locator('.verdict-good').count();
+      // A timeout marks the correct choice, but no submitted choice.
+      const selected = states.indexOf(correct ? 'right' : 'wrong');
+      if (selected !== expected) fail(`Ambush did not submit the expected option after ${label}`);
+      else pass(`Ambush accepts ${label}`);
     }
     await context.close();
   }
