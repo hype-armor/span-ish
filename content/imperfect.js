@@ -1,7 +1,7 @@
 /* The imperfect, and choosing between it and the preterite
 
    Forming the imperfect is the easiest thing in Spanish: two sets of endings
-   and exactly three irregular verbs. Choosing between it and the preterite is
+   and three irregular patterns. Choosing between it and the preterite is
    the hard part, and it is not about how long ago something happened — it is
    about whether you are reporting a finished event or describing the state of
    the world around one.
@@ -25,7 +25,7 @@ window.MX.imperfectEndings = [
   },
 ];
 
-/* The entire list of irregulars. There is no fourth. */
+/* The three verbs that show the irregular patterns. */
 window.MX.imperfectIrregular = [
   { v: "ser", f: "era, eras, era, éramos, eran", n: "Era mi maestro. The most used verb in the tense." },
   { v: "ir", f: "iba, ibas, iba, íbamos, iban", n: "Iba al mercado cada sábado." },
@@ -130,10 +130,10 @@ window.MX.ruleImperfect = [
   },
   {
     q: "Irregular verbs in the imperfect",
-    sub: "How many are there?",
+    sub: "Which verbs show the irregular patterns?",
     a: "Three: ser, ir, ver",
     opts: ["Three: ser, ir, ver", "The same fifteen as the preterite", "None at all", "Around thirty"],
-    why: "era, iba, veía. Every other verb in the language is regular here.",
+    why: "Ser, ir, and ver show the three patterns: era, iba, veía. Prever follows ver: prever → preveía.",
   },
   {
     q: "A habit: every day, always, as a child",

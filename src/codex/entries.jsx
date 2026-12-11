@@ -589,7 +589,7 @@ export const CODEX = {
         <>
           <Lede>
             The imperfect is the easiest tense in the language to form: two sets of endings and
-            exactly three irregular verbs. Choosing between it and the preterite is the part worth
+            three irregular patterns. Choosing between it and the preterite is the part worth
             practising, and it has nothing to do with how long ago something happened.
           </Lede>
           <Table head={["Verbs", "Endings", "Example"]}>
@@ -606,13 +606,13 @@ export const CODEX = {
     },
     {
       id: "imperfect-irregular",
-      short: "Its three irregulars",
-      title: "Every irregular verb in the tense",
+      short: "Irregular patterns",
+      title: "Three irregular imperfect patterns",
       Body: () => (
         <>
           <Lede>
-            Three. That is the whole list, in the whole tense — which is why the imperfect is the
-            easiest thing in the language to form and the hardest to choose.
+            Ser, ir, and ver show the three irregular patterns in the imperfect. Other verbs can
+            follow the same patterns: prever → preveía follows ver → veía.
           </Lede>
           <Cards cols={3}>
             {imperfectIrregular.map((v) => (

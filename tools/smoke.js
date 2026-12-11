@@ -3006,6 +3006,65 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Imperfect verbs can share an irregular pattern, as prever shares ver's. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async (name) => {
+      await tab.goto(base + '/index.html');
+      await tab.click(`.map-cell:has(.node-label:text-is("${name}")) .node`);
+    };
+    const example = 'prever → preveía';
+    await tab.setViewportSize({ width: 280, height: 360 });
+    await openRegion('El Pasado');
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'The imperfect', exact: true }).click();
+    if (!(await tab.locator('.codex-body .lede').textContent()).includes('three irregular patterns')) {
+      fail('the imperfect overview still gives an exhaustive count of irregular verbs');
+    }
+    // Select the same chapter on the baseline so the wording assertion is the failure.
+    await tab.getByRole('button', { name: /^(Irregular patterns|Its three irregulars)$/ }).click();
+    if (await tab.locator('.codex .screen-title h2').textContent() !== 'Three irregular imperfect patterns' ||
+        !(await tab.locator('.codex-body .lede').textContent()).includes(`${example} follows ver → veía`)) {
+      fail('the imperfect Codex does not distinguish the three patterns from an exhaustive list');
+    } else pass('the imperfect Codex explains that prever follows ver');
+    const heading = tab.locator('.codex .screen-title h2');
+    if (!await heading.evaluate((el) => {
+      const frame = el.parentElement.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+        line.top >= frame.top - 1 && line.bottom <= frame.bottom + 1);
+    })) fail('the imperfect patterns heading is clipped at 280×360');
+    await assertPageFixed(tab, 'the imperfect patterns Codex at 280×360');
+    await tab.setViewportSize({ width: 280, height: 600 });
+    await openRegion('Los Cimientos');
+    const prompt = 'Irregular verbs in the imperfect';
+    await tab.evaluate(async (id) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === id);
+      if (index < 0) throw new Error(`missing saved imperfect pattern card ID: ${id}`);
+      Math.random = () => (index + 0.5) / pool.length;
+    }, `rul:impf:${prompt}`);
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== prompt ||
+        await mission.locator('.prompt-sub').textContent() !== 'Which verbs show the irregular patterns?') {
+      fail('the imperfect drill does not ask about patterns');
+    }
+    await assertCardFits(tab, 'the imperfect patterns question at 280×600');
+    await mission.locator('.opt').filter({ hasText: 'Three: ser, ir, ver' }).click();
+    if (!await mission.locator('.verdict-good').count() ||
+        !(await mission.locator('.feedback .why').textContent()).includes(`Prever follows ver: ${example}.`)) {
+      fail('the imperfect drill does not preserve its answer and explain preveía');
+    } else pass('the imperfect drill keeps its ID and answer and explains preveía');
+    await assertCardFits(tab, 'the imperfect patterns feedback at 280×600');
+    await context.close();
+  }
+
   /* The usual gerund pattern and the exception agree across both regions. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
