@@ -687,6 +687,92 @@ async function assertScrolls(page, where) {
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
   }
 
+  /* Keyboard entry starts at the question without focusing its editable answer. */
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const active = (locator) => locator.evaluate((el) => el === document.activeElement);
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: /^Los Cimientos,/ }).tap();
+    const stage = tab.getByRole('button', { name: /^Reconocimiento/ });
+    const size = Number(await stage.locator('.stage-size').textContent());
+    const draw = () => tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        const [first, second] = buildRound(poolFor('rules', 'plain'), size, {}, Date.now());
+        if (first?.kind === 'type' && /\bending\b/.test(first.sub) && second?.kind === 'type') {
+          Math.random = rng(seed);
+          return;
+        }
+      }
+      throw new Error('cannot draw two typed Recon cards with a first-card ending glossary link');
+    }, size);
+    await draw();
+    await stage.focus();
+    await tab.keyboard.press('Enter');
+    const mission = tab.locator('.mission');
+    const prompt = mission.locator('.prompt');
+    const input = mission.getByRole('textbox', { name: 'Your answer', exact: true });
+    const glossary = mission.getByRole('button', { name: 'ending', exact: true });
+    await prompt.waitFor();
+    if (!await active(prompt)) fail('keyboard entry to Recon does not focus the first question');
+    await tab.keyboard.press('Tab');
+    if (!await active(glossary)) fail('Tab from the first question does not reach its glossary');
+    await tab.keyboard.press('Tab');
+    if (!await active(input)) fail('Tab from the first glossary does not reach the answer');
+    await input.fill('respuesta');
+    await input.press('Enter');
+    await mission.getByRole('button', { name: 'Next', exact: true }).focus();
+    await tab.keyboard.press('Enter');
+    if (!await active(input) || await prompt.getAttribute('tabindex') !== null) {
+      fail('Next in Recon does not preserve second-card focus behavior');
+    }
+    else pass('keyboard Recon entry and Next put focus on the question and second answer, respectively');
+    await mission.getByRole('button', { name: 'Leave this mission', exact: true }).tap();
+    await draw();
+    await stage.tap();
+    await prompt.waitFor();
+    if (await active(prompt) || await active(input)) fail('touch-only Recon entry moves focus to the question or answer');
+    else pass('touch-only Recon entry does not focus the question or answer');
+
+    await mission.getByRole('button', { name: 'Leave this mission', exact: true }).tap();
+    await tab.getByRole('button', { name: 'Back to the map', exact: true }).tap();
+    await tab.getByRole('button', { name: /^El Oído,/ }).tap();
+    const earSize = Number(await stage.locator('.stage-size').textContent());
+    await tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      window.reconSpeech = 0;
+      speechSynthesis.speak = () => { window.reconSpeech++; };
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        if (buildRound(poolFor('sound', 'plain'), size, {}, Date.now())[0]?.listen) {
+          Math.random = rng(seed);
+          return;
+        }
+      }
+      throw new Error('cannot draw listening Recon');
+    }, earSize);
+    await stage.focus();
+    await tab.keyboard.press('Space');
+    const instruction = await mission.locator('.prompt-sub').textContent();
+    const listeningQuestion = mission.getByRole('group', { name: instruction, exact: true });
+    if (!instruction || await listeningQuestion.count() !== 1 || !await active(listeningQuestion)) {
+      fail('keyboard entry to listening Recon does not focus a named question');
+    }
+    await tab.keyboard.press('Tab');
+    if (!await active(mission.getByRole('button', { name: 'Play dictation', exact: true })) ||
+        await tab.evaluate(() => window.reconSpeech) !== 0) fail('listening Recon does not reach Play silently');
+    else pass('keyboard entry to listening Recon reaches Play without autoplay');
+    await context.close();
+  }
+
   /* play a mission to the end: answer, advance, repeat */
   await checkFirstMissionBadge(page, false);
   const stageList = page.locator('.stage-list');

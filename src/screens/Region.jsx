@@ -81,7 +81,7 @@ export function RegionScreen({ region, game, progress, focusCodex, focusStage, o
                   aria-describedby={done ? "region-stage-cleared" : undefined}
                   disabled={!open}
                   autoFocus={open && stage.id === focusStage}
-                  onClick={() => onStage(stage)}
+                  onClick={(event) => onStage(stage, event.detail === 0)}
                 >
                   <span className="stage-n" aria-hidden="true">{done ? "✓" : open ? i + 1 : "🔒"}</span>
                   <span className="stage-text">

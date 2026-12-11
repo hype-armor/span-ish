@@ -87,7 +87,7 @@ const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
  * recorded, a miss becomes due for review. It can be drawn again without
  * waiting, but the next round does not have to include it.
  */
-export function Mission({ region, stage, progress, onFinish, onExit, onResultsExit, motion, canvasRef }) {
+export function Mission({ region, stage, focusQuestion, progress, onFinish, onExit, onResultsExit, motion, canvasRef }) {
   const speak = useSpeech({ cancelOnUnmount: true });
   const mode = stage.mode;
   const { active: glossOpen } = useGlossary();
@@ -102,6 +102,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
 
   const [round, setRound] = useState(freshRound);
   const [index, setIndex] = useState(0);
+  const firstRound = useRef(round);
+  const entryQuestion = focusQuestion && index === 0 && round === firstRound.current;
   const [verdict, setVerdict] = useState("open"); // open | right | wrong
   const [gaveUp, setGaveUp] = useState(false);
   const [typed, setTyped] = useState("");
@@ -116,6 +118,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
   const inputRef = useRef(null);
   const pendingCaret = useRef(null);
   const bodyRef = useRef(null);
+  const questionRef = useRef(null);
   const feedbackRef = useRef(null);
   const finished = useRef(false);
   const settled = useRef(false);
@@ -249,12 +252,16 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
     setOutcome(null);
   };
 
-  /* Skip the very first run: autoplaying audio and stealing focus the moment
-     a mission opens is hostile. */
+  /* Never autoplay or focus the answer field when a mission first opens.
+     On non-pointer Recon entry, hand focus to the question instead. */
   const started = useRef(false);
   useEffect(() => {
     if (!card || outcome) return;
-    if (!started.current) { started.current = true; return; }
+    if (!started.current) {
+      started.current = true;
+      if (focusQuestion) questionRef.current?.focus({ preventScroll: true });
+      return;
+    }
     if (card.listen) speak(card.audio);
     if (card.kind === "type" && inputRef.current) {
       inputRef.current.focus({ preventScroll: true });
@@ -267,7 +274,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
          at the new question rather than leaving it stranded. */
       bodyRef.current.focus({ preventScroll: true });
     }
-  }, [index, card, speak, outcome]);
+  }, [index, card, speak, outcome, focusQuestion]);
 
   /* Number keys pick an option; Enter or Space moves on. Ignored while the
      caret is in a field, and while a button already has focus so that Enter
@@ -427,7 +434,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
             <div className="tags">{statusPill(card, history)}</div>
 
             {card.listen ? (
-              <div className="listen">
+              <div className="listen" ref={questionRef} tabIndex={entryQuestion ? -1 : undefined}
+                role={entryQuestion ? "group" : undefined} aria-labelledby={entryQuestion ? "mission-prompt-sub" : undefined}>
                 <button
                   className={"speak speak-xl" + (answered ? "" : " pulsing")}
                   onClick={() => speak(card.audio)}
@@ -454,7 +462,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
                 </div>
               </div>
             ) : (
-              <div className={"prompt" + (hasBlank ? " mono" : "")}>
+              <div className={"prompt" + (hasBlank ? " mono" : "")} ref={questionRef} tabIndex={entryQuestion ? -1 : undefined}>
                 {hasBlank
                   ? card.q.split(BLANK).map((part, i, all) => (
                       <React.Fragment key={i}>
@@ -466,7 +474,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
               </div>
             )}
 
-            <p className="prompt-sub" style={card.listen ? { textAlign: "center" } : undefined}>
+            <p className="prompt-sub" id={card.listen && entryQuestion ? "mission-prompt-sub" : undefined} style={card.listen ? { textAlign: "center" } : undefined}>
               <Glossed>{card.sub}</Glossed>
             </p>
 

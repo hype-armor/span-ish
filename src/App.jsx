@@ -271,7 +271,9 @@ export function App() {
               progress={progress}
               focusCodex={view.focusCodex}
               focusStage={view.focusStage}
-              onStage={(stage) => setView({ at: "mission", region: region.id, stage: stage.id })}
+              onStage={(stage, nonPointer) => setView({
+                at: "mission", region: region.id, stage: stage.id, focusQuestion: stage.id === "recon" && nonPointer,
+              })}
               onCodex={() => setView({ at: "codex", region: region.id })}
               onBack={() => setView({ at: "map" })}
             />
@@ -289,6 +291,7 @@ export function App() {
               key={region.id + ":" + view.stage}
               region={region}
               stage={stagesFor(region).find((s) => s.id === view.stage)}
+              focusQuestion={view.focusQuestion}
               progress={progress}
               motion={motion}
               canvasRef={canvasRef}
