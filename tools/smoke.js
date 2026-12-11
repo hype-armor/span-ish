@@ -3316,7 +3316,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Preterite querer can express a wish without saying an attempt happened. */
+  /* Preterite querer does not require an attempt or, when negated, a refusal. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -3336,36 +3336,44 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
     const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'querer', exact: true }) });
     const cells = await row.getByRole('cell').allTextContents();
-    if (cells[1] !== 'quiso — wanted; the context can suggest an attempt · no quiso — refused' || cells[2] !== 'quería — wanted') {
-      fail('the querer Codex row does not distinguish wanting from an implied attempt');
-    } else pass('the querer Codex row does not require an attempt');
-    await openPast();
-    const stage = tab.locator('.stage-btn[data-mode="plain"]');
-    const size = Number(await stage.locator('.stage-size').textContent());
-    await tab.evaluate(async (size) => {
-      const { poolFor } = await import('./src/lib/decks.js');
-      const { buildRound } = await import('./src/lib/srs.js');
-      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
-      for (let seed = 1; seed <= 2000; seed++) {
-        Math.random = rng(seed);
-        const [first] = buildRound(poolFor('past', 'plain'), size, {}, Date.now());
-        if (first?.id === 'pret:querer:quisieron' && first.q.endsWith('pagar la cuenta.')) { Math.random = rng(seed); return; }
-      }
-      throw new Error('cannot draw the saved pagar la cuenta variant');
-    }, size);
-    await stage.click();
-    const mission = tab.locator('.mission');
-    if (!(await mission.locator('.prompt').textContent()).endsWith('pagar la cuenta.')) fail('the querer regression test drew the wrong sentence');
-    const input = mission.getByRole('textbox', { name: 'Your answer' });
-    await input.fill('quisieron');
-    await input.press('Enter');
-    if (!await mission.locator('.verdict-good').count() ||
-        await mission.locator('.feedback .why').textContent() !== 'quisieron pagar la cuenta. — They wanted to pay the bill.') {
-      fail('the pagar la cuenta card does not accept quisieron and explain what it means');
-    } else pass('the pagar la cuenta card still accepts quisieron and translates it as wanted');
-    await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
-    if ((await tab.evaluate(() => window.quererSpeech)).join('|') !== 'quisieron pagar la cuenta.') fail('the querer card speech text changed');
-    await assertCardFits(tab, 'the querer feedback at 280×600');
+    if (cells[1] !== 'quiso — wanted; the context can suggest an attempt · no quiso — didn’t want to; can mean refused' || cells[2] !== 'quería — wanted') {
+      fail('the querer Codex row requires an attempt or refusal, or changes the imperfect');
+    } else pass('the querer Codex row does not require an attempt or refusal');
+    const note = 'Context decides: no quiso venir can mean “he refused to come.” No quisimos que nadie se enterara means “we didn’t want anyone to find out.”';
+    await tab.getByRole('button', { name: 'Strong preterites', exact: true }).click();
+    const stemRow = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play querer', exact: true }) });
+    if (await stemRow.getByRole('cell').last().textContent() !== note) fail('the strong preterites table omits the querer contrast');
+    for (const [id, suffix, answer, expected, speech] of [
+      ['pret:querer:quisieron', 'pagar la cuenta.', 'quisieron', 'quisieron pagar la cuenta. — They wanted to pay the bill.', 'quisieron pagar la cuenta.'],
+      ['prets:querer', 'querer', 'quise', `Stem quis- — quise, quisiste, quiso, quisimos, quisieron. ${note}`, 'quise'],
+    ]) {
+      await openPast();
+      const stage = tab.locator('.stage-btn[data-mode="plain"]');
+      const size = Number(await stage.locator('.stage-size').textContent());
+      await tab.evaluate(async ({ id, size, suffix }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('past', 'plain'), size, {}, Date.now());
+          if (first?.id === id && first.q.endsWith(suffix)) { Math.random = rng(seed); return; }
+        }
+        throw new Error(`cannot draw the saved ${id} card`);
+      }, { id, size, suffix });
+      await stage.click();
+      const mission = tab.locator('.mission');
+      if (!(await mission.locator('.prompt').textContent()).endsWith(suffix)) fail(`the querer regression test did not draw ${id}`);
+      const input = mission.getByRole('textbox', { name: 'Your answer' });
+      await input.fill(answer);
+      await input.press('Enter');
+      if (!await mission.locator('.verdict-good').count() || await mission.locator('.feedback .why').textContent() !== expected) {
+        fail(`${id} does not accept and explain ${answer}`);
+      } else pass(`${id} accepts and explains ${answer}`);
+      await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+      if ((await tab.evaluate(() => window.quererSpeech)).join('|') !== speech) fail(`${id} speech text changed`);
+      await assertCardFits(tab, `the ${id} feedback at 280×600`);
+    }
     await context.close();
   }
 
