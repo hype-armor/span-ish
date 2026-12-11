@@ -11,6 +11,7 @@ import { ProgressPanel } from "../components/ProgressPanel.jsx";
  * carried off the device. */
 export function LabScreen({ progress, persist, themePreference, onTheme, settings, onSettings }) {
   const toggle = (key) => onSettings({ [key]: !settings[key] });
+  const vibrationAvailable = typeof navigator.vibrate === "function";
 
   return (
     <div className="screen lab-screen">
@@ -38,7 +39,8 @@ export function LabScreen({ progress, persist, themePreference, onTheme, setting
               <button className="switch" data-on={settings.sound} aria-pressed={settings.sound} aria-describedby="game-sounds-help" onClick={() => toggle("sound")}>
                 <span>Game sounds</span><i />
               </button>
-              <button className="switch" data-on={settings.haptics} aria-pressed={settings.haptics} onClick={() => toggle("haptics")}>
+              <button className="switch" data-on={settings.haptics} aria-pressed={settings.haptics}
+                aria-describedby={vibrationAvailable ? undefined : "haptics-help"} onClick={() => toggle("haptics")}>
                 <span>Haptics</span><i />
               </button>
               <label className="theme-choice">
@@ -51,6 +53,7 @@ export function LabScreen({ progress, persist, themePreference, onTheme, setting
               </label>
             </div>
             <p className="card-v" id="game-sounds-help">This setting only controls game sound effects. Lesson audio can still play automatically during dictation.</p>
+            {!vibrationAvailable && <p className="card-v" id="haptics-help">Vibration feedback is unavailable in this browser. You can still change your Haptics preference.</p>}
           </div>
 
           <ProgressPanel progress={progress} persist={persist} />

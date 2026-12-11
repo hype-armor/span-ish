@@ -601,6 +601,62 @@ async function assertScrolls(page, where) {
   }
   await page.click('.dock-btn[aria-label^="Ruta"]');
 
+  /* Lab reports missing vibration without changing the saved preference. */
+  for (const api of ['missing', 'non-callable', 'callable']) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    await context.addInitScript(({ save, api }) => {
+      if (!localStorage.getItem('mx-pwa:mx:progress')) localStorage.setItem('mx-pwa:mx:progress', save);
+      window.vibrationRequests = [];
+      Object.defineProperty(navigator, 'vibrate', { value: api === 'callable' ? (pattern) => {
+        window.vibrationRequests.push(pattern);
+        return false;
+      } : api === 'non-callable' ? true : undefined });
+    }, { save: UNLOCKED, api });
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const lab = tab.locator('.dock-btn[aria-label^="Lab"]');
+    const haptics = tab.getByRole('button', { name: 'Haptics', exact: true });
+    const notice = tab.getByText('Vibration feedback is unavailable in this browser.', { exact: false });
+    const unavailable = api !== 'callable';
+    await lab.click();
+    await haptics.waitFor();
+    if (unavailable) {
+      if (!await notice.count() || await haptics.getAttribute('aria-describedby') !== await notice.getAttribute('id')) {
+        fail(`Lab does not describe unavailable vibration with a ${api} API`);
+      } else {
+        await notice.scrollIntoViewIfNeeded();
+        if (!await notice.isVisible()) fail(`the ${api} vibration notice is not visible`);
+        else pass(`Lab describes unavailable vibration with a ${api} API`);
+      }
+    } else if (await notice.count() || await haptics.getAttribute('aria-describedby')) {
+      fail('Lab reports vibration unavailable with a callable API');
+    }
+    for (const enabled of [true, false]) {
+      const beforeToggle = await tab.evaluate(() => window.vibrationRequests.length);
+      if (await haptics.getAttribute('aria-pressed') !== String(enabled)) await haptics.press('Space');
+      if (await tab.evaluate(() => window.vibrationRequests.length) !== beforeToggle) fail('changing Haptics probes the vibration API');
+      await tab.waitForFunction((expected) => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).game.settings.haptics === expected, enabled);
+      await tab.reload();
+      await lab.click();
+      if (await haptics.getAttribute('aria-pressed') !== String(enabled)) fail(`the ${api} API changes the saved Haptics preference on reload`);
+      const before = await tab.evaluate(() => window.vibrationRequests.length);
+      if (before !== 0) fail('opening Lab probes the vibration API');
+      await tab.click('.dock-btn[aria-label^="Ruta"]');
+      await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+      await tab.click('.stage-btn[data-mode="ear"]');
+      await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      const requests = await tab.evaluate((count) => window.vibrationRequests.slice(count), before);
+      if (!await tab.locator('.verdict-bad').isVisible() || JSON.stringify(requests) !== (enabled && !unavailable ? '[[16,40,16]]' : '[]')) {
+        fail(`Haptics ${enabled ? 'on' : 'off'} with a ${api} API does not preserve feedback behavior`);
+      } else pass(`Haptics ${enabled ? 'on' : 'off'} with a ${api} API preserves feedback behavior`);
+      await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+      await lab.click();
+    }
+    await assertPageFixed(tab, `the Lab with a ${api} vibration API at 280×600`);
+    await context.close();
+  }
+
   /* the rule the layout is built on, on every screen and every size */
   for (const size of SIZES) {
     await page.setViewportSize({ width: size.width, height: size.height });
