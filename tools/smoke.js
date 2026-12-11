@@ -4588,6 +4588,11 @@ async function assertScrolls(page, where) {
     await moodDialog.waitFor({ state: 'hidden' });
     if (!await moodLink.evaluate((el) => el === document.activeElement)) fail('closing the subjunctive glossary does not return keyboard focus');
     await tab.getByRole('button', { name: 'In the past', exact: true }).press('Enter');
+    const intro = await tab.locator('.codex-body .lede').textContent();
+    if (!intro.includes('trigger already calls for the subjunctive') || !intro.includes('quería que vinieras') ||
+        !intro.includes('A past main verb alone does not change the mood.')) {
+      fail('the past-tense introduction overstates when the imperfect subjunctive applies');
+    }
     const link = tab.getByRole('button', { name: 'trigger', exact: true });
     await link.press('Enter');
     const dialog = tab.getByRole('dialog', { name: 'trigger', exact: true });
@@ -4613,6 +4618,19 @@ async function assertScrolls(page, where) {
     await dialog.waitFor({ state: 'hidden' });
     if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the trigger glossary does not return keyboard focus');
     await assertPageFixed(tab, 'the trigger glossary');
+    await tab.getByRole('button', { name: 'Where it turns up', exact: true }).press('Enter');
+    const past = tab.getByRole('row').filter({ has: tab.getByText('Quería que vinieras.', { exact: true }) });
+    const cells = await past.getByRole('cell').allTextContents();
+    if (cells[0] !== 'a subjunctive trigger in a past context' || !cells[1]?.includes('I wanted you to come.') ||
+        !cells[2]?.includes('the construction calls for the subjunctive and the clause is viewed from a past time') ||
+        !cells[2]?.includes('Sabía que vivías en Guadalajara still uses the indicative.')) {
+      fail('the past-trigger row does not distinguish subjunctive backshift from factual indicative');
+    } else pass('the past-trigger row separates subjunctive backshift from factual indicative');
+    await assertPageFixed(tab, 'the past-use table at 280×360');
+    await tab.getByRole('button', { name: 'The triggers', exact: true }).press('Enter');
+    const factual = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'sé que', exact: true }) });
+    if (await factual.getByRole('cell', { name: 'Indicative', exact: true }).count() !== 1) fail('sé que no longer shows Indicative');
+    else pass('the trigger table still lists sé que as Indicative');
     await context.close();
   }
 

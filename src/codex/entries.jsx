@@ -762,9 +762,9 @@ export const CODEX = {
       Body: () => (
         <>
           <Lede>
-            Everything above is the present subjunctive. Move the main verb into the past and the
-            subjunctive has to follow: <em>quiero que vengas</em> becomes <em>quería que
-            vinieras</em>. The trigger list does not change — only the form does.
+            If a trigger already calls for the subjunctive and the clause is viewed from a past
+            time, the imperfect subjunctive is common: <em>quiero que vengas</em> becomes <em>quería que vinieras</em>.
+            A past main verb alone does not change the mood.
           </Lede>
           <Card className="edge">
             <div className="card-k">You already know how to build it</div>
