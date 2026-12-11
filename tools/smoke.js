@@ -3028,6 +3028,45 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The regular participle drill preserves its saved ID and explains an exception. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const prompt = 'Regular past participle ending for -er and -ir verbs';
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    };
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Verb endings', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: prompt, exact: true }) });
+    if (await row.count() !== 1 || await row.getByRole('cell').nth(1).textContent() !== '-ido') {
+      fail('the Verb endings Codex does not qualify the regular -ido ending');
+    } else pass('the Verb endings Codex qualifies the regular -ido ending');
+    await openRegion();
+    await tab.evaluate(async (id) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === id);
+      if (index < 0) throw new Error(`missing saved participle card ID: ${id}`);
+      Math.random = () => (index + 0.5) / pool.length;
+    }, 'rul:ve:Past participle of an -er or -ir verb');
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== prompt) fail('the participle drill does not ask for the regular pattern');
+    await assertCardFits(tab, 'the regular participle prompt at 280×600');
+    await mission.locator('.opt').filter({ hasText: /-ido$/ }).click();
+    if (!await mission.locator('.verdict-good').count() ||
+        await mission.locator('.feedback .why').textContent() !== 'Regular: comido, vivido. Irregular example: escribir → escrito.') {
+      fail('the participle drill does not preserve -ido and explain the irregular example');
+    } else pass('the participle drill retains its ID and accepts -ido while explaining escrito');
+    await assertCardFits(tab, 'the regular participle feedback at 280×600');
+    await context.close();
+  }
+
   /* Los Atajos uses the same qualified future explanation in the Codex and drill. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });

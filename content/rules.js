@@ -67,7 +67,7 @@ window.MX.ruleVerbEndings = [
     why: "comer → comiendo; vivir → viviendo. The verb ir is an exception: ir → yendo.",
   },
   { q: "Past participle of an -ar verb", a: "-ado", why: "hablado. He hablado con ella." },
-  { q: "Past participle of an -er or -ir verb", a: "-ido", why: "comido, vivido." }
+  { key: "Past participle of an -er or -ir verb", q: "Regular past participle ending for -er and -ir verbs", a: "-ido", why: "Regular: comido, vivido. Irregular example: escribir → escrito." }
 ];
 
 window.MX.ruleFacts = [
