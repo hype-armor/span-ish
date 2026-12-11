@@ -770,12 +770,13 @@ body {
 .rank-bar i { display: block; height: 100%; border-radius: 999px; transition: width .5s; }
 .rank-n { flex: none; width: 30px; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
 .rank-note { flex: none; width: 84px; color: var(--muted); font-size: .75rem; }
-.rank-burnished { color: var(--accent); } i.rank-burnished { background: var(--accent); }
-.rank-mature { color: var(--good); } i.rank-mature { background: var(--good); }
-.rank-solid { color: var(--primary); } i.rank-solid { background: var(--primary); }
-.rank-learning { color: var(--muted); } i.rank-learning { background: var(--muted); }
-.rank-shaky { color: var(--bad); } i.rank-shaky { background: var(--bad); }
-.rank-unseen { color: var(--faint); } i.rank-unseen { background: var(--line); }
+.rank-key.rank-burnished { color: var(--hud-amber-text); } i.rank-burnished { background: var(--accent); }
+.rank-key.rank-mature { color: var(--answer-good-text); } i.rank-mature { background: var(--good); }
+.rank-key.rank-solid { color: var(--primary); } i.rank-solid { background: var(--primary); }
+.rank-key.rank-learning { color: var(--muted); } i.rank-learning { background: var(--muted); }
+.rank-key.rank-shaky { color: var(--answer-bad-text); } i.rank-shaky { background: var(--bad); }
+.rank-key.rank-unseen { color: var(--faint); } i.rank-unseen { background: var(--line); }
+.app[data-theme="light"] .rank-key.rank-unseen { color: var(--muted); }
 
 .badges { display: flex; flex-wrap: wrap; gap: 6px; }
 .badge {

@@ -5663,7 +5663,21 @@ async function assertScrolls(page, where) {
         else pass(result);
       }
     }
-    await assertPageFixed(tab, 'Today with complete and incomplete quests at 280×600');
+    const rankNames = tab.locator('.ranks .rank-key');
+    const originalRanks = ['burnished', 'mature', 'solid', 'learning', 'shaky', 'unmet'];
+    if (JSON.stringify(await rankNames.allTextContents()) !== JSON.stringify(originalRanks)) fail('Today shows the wrong mastery rank names or order');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const rank of await rankNames.all()) {
+        await rank.scrollIntoViewIfNeeded();
+        const ratio = contrast(...await rank.evaluate(onSolidBackground));
+        const result = `Today mastery rank ${await rank.textContent()} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'Today with quest counts and mastery rank names at 280×600');
     await tab.click('.dock-btn[aria-label^="Ruta"]');
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
     const enabledSizes = tab.locator('.stage-btn:not(:disabled) .stage-size');
