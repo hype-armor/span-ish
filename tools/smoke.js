@@ -487,7 +487,7 @@ async function assertScrolls(page, where) {
   /* Lab toggle state must be available to keyboard and assistive technology. */
   await page.click('.dock-btn[aria-label^="Lab"]');
   await page.waitForSelector('.lab-screen .switch');
-  for (const label of ['Motion', 'Game sounds', 'Haptics', 'Dark']) {
+  for (const label of ['Motion', 'Game sounds', 'Haptics']) {
     const toggle = page.getByRole('button', { name: label, exact: true });
     const before = await toggle.getAttribute('aria-pressed');
     if (!['true', 'false'].includes(before)) { fail(`${label} does not expose its toggle state`); continue; }
@@ -5306,9 +5306,9 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Follow system color changes until the learner selects a manual theme. */
+  /* System and explicit theme choices remain distinct across media changes and reload. */
   {
-    const context = await browser.newContext({ colorScheme: 'light' });
+    const context = await browser.newContext({ colorScheme: 'light', viewport: { width: 280, height: 600 } });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
@@ -5323,23 +5323,72 @@ async function assertScrolls(page, where) {
     if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:theme') !== null)) fail('following the system wrote a manual theme');
     else pass('the app follows system theme changes without saving an override');
 
-    await tab.click('.dock-btn[aria-label^="Lab"]');
-    await tab.getByRole('button', { name: 'Dark', exact: true, pressed: true }).click();
-    await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'light');
-    await tab.evaluate(() => {
-      window.themeMediaChanges = 0;
-      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.themeMediaChanges++);
-    });
-    for (const [scheme, count] of [['light', 1], ['dark', 2]]) {
-      await tab.emulateMedia({ colorScheme: scheme });
-      await tab.waitForFunction((expected) => window.themeMediaChanges === expected, count);
-      await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      if (await theme.getAttribute('data-theme') !== 'light') fail('a system theme change overrode the manual theme');
+    const openLab = () => tab.click('.dock-btn[aria-label^="Lab"]');
+    const choice = tab.getByRole('combobox', { name: 'Theme', exact: true });
+    await openLab();
+    if (!await choice.count()) fail('Lab has no theme choice that can restore System');
+    else {
+      if (await choice.inputValue() !== 'system' || (await choice.getByRole('option').allTextContents()).join('|') !== 'System|Light|Dark') {
+        fail('the theme picker does not expose the current System choice and both manual choices');
+      }
+      const savedProgress = await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress'));
+      await choice.selectOption('light');
+      await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'light');
+      await tab.evaluate(() => {
+        window.themeMediaChanges = 0;
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.themeMediaChanges++);
+      });
+      for (const [scheme, count] of [['light', 1], ['dark', 2]]) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.waitForFunction((expected) => window.themeMediaChanges === expected, count);
+        await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        if (await theme.getAttribute('data-theme') !== 'light') fail('a system theme change overrode the manual theme');
+      }
+      await tab.reload();
+      await tab.waitForSelector('.map-screen');
+      if (await theme.getAttribute('data-theme') !== 'light') fail('the saved light theme did not survive reload with a dark system theme');
+      else pass('a manual theme overrides system changes and survives reload');
+
+      await openLab();
+      await choice.selectOption('dark');
+      await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'dark');
+      await tab.emulateMedia({ colorScheme: 'light' });
+      await tab.waitForFunction(() => !matchMedia('(prefers-color-scheme: dark)').matches);
+      if (await theme.getAttribute('data-theme') !== 'dark') fail('the explicit Dark choice did not override the system');
+      await tab.evaluate(() => localStorage.setItem('mx-pwa:mx-shortcuts:theme', 'dark'));
+      await choice.press('Home');
+      await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'system');
+      await tab.waitForSelector('.app[data-theme="light"]');
+      if (await choice.inputValue() !== 'system' || !await choice.evaluate((el) => el === document.activeElement)) {
+        fail('keyboard selection did not restore System and keep focus in the theme picker');
+      }
+      for (const scheme of ['dark', 'light']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.waitForSelector(`.app[data-theme="${scheme}"]`);
+        if (await choice.inputValue() !== 'system') fail('a media change changed the selected theme preference');
+      }
+      await choice.scrollIntoViewIfNeeded();
+      const choicesFit = await choice.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const frame = el.closest('.scroll-box').getBoundingClientRect();
+        return rect.left >= frame.left - 1 && rect.right <= frame.right + 1 &&
+          rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1;
+      });
+      if (!choicesFit) fail('the theme picker does not fit at 280×600');
+      await assertPageFixed(tab, 'the Lab theme picker at 280×600');
+      if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== savedProgress ||
+          await tab.evaluate(() => localStorage.getItem('mx-pwa:mx-shortcuts:theme')) !== 'dark') {
+        fail('changing theme modified progress or the legacy theme key');
+      }
+      await tab.reload();
+      await tab.waitForSelector('.map-screen');
+      if (await theme.getAttribute('data-theme') !== 'light') fail('the legacy manual theme displaced System on reload');
+      await tab.emulateMedia({ colorScheme: 'dark' });
+      await tab.waitForSelector('.app[data-theme="dark"]');
+      await openLab();
+      if (await choice.inputValue() !== 'system') fail('restored System did not survive reload');
+      else pass('System follows media again and survives reload without reviving the legacy choice');
     }
-    await tab.reload();
-    await tab.waitForSelector('.map-screen');
-    if (await theme.getAttribute('data-theme') !== 'light') fail('the saved light theme did not survive reload with a dark system theme');
-    else pass('a manual theme overrides system changes and survives reload');
 
     await tab.evaluate(() => {
       localStorage.setItem('mx-pwa:mx:theme', 'invalid');
