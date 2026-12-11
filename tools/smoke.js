@@ -2679,6 +2679,53 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The adjective glossary shows agreement without implying every form changes. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: /^Los Cimientos,/ }).click();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === 'rul:sfx:-ous');
+      if (index < 0) throw new Error('missing -ous suffix fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== '-ous') fail('the adjective glossary test did not draw -ous');
+    const input = mission.getByRole('textbox', { name: 'Your answer' });
+    await input.fill('-oso');
+    await input.press('Enter');
+    if (!await mission.locator('.verdict-good').count()) fail('the -ous drill no longer accepts -oso');
+    await tab.setViewportSize({ width: 280, height: 360 });
+    const link = mission.locator('.feedback .why').getByRole('button', { name: 'adjective', exact: true });
+    await link.press('Enter');
+    const dialog = tab.getByRole('dialog', { name: 'adjective', exact: true });
+    const definition = await dialog.locator('.gloss-what').textContent();
+    const example = dialog.locator('.gloss-ex');
+    if (!definition.includes('agree in gender and number with the nouns they describe') ||
+        !definition.includes('same form for masculine and feminine') ||
+        await example.textContent() !== 'un actor famoso / una actriz famosa; un resultado probable / una causa probable / unas causas probables.') {
+      fail('the adjective glossary does not show both kinds of gender agreement and a plural');
+    } else pass('the adjective glossary explains both gender patterns without changing the suffix answer');
+    await example.scrollIntoViewIfNeeded();
+    if (!await example.evaluate((el) => {
+      const frame = el.closest('.gloss-body').getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+        line.top >= Math.max(0, frame.top) - 1 && line.bottom <= Math.min(innerHeight, frame.bottom) + 1);
+    })) fail('the adjective examples are not reachable at 280×360');
+    await tab.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the adjective glossary does not return keyboard focus');
+    await context.close();
+  }
+
   /* Give learners the intended context before they choose the mood. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

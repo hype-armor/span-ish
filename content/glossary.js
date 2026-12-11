@@ -115,8 +115,8 @@ window.MX.glossary = [
   {
     term: "adjective",
     also: ["adjectives"],
-    what: "A describing word. In Spanish it changes to match the gender and number of what it describes.",
-    ex: "famoso, famosa, famosos, famosas.",
+    what: "A describing word. In Spanish, adjectives agree in gender and number with the nouns they describe. Some use the same form for masculine and feminine.",
+    ex: "un actor famoso / una actriz famosa; un resultado probable / una causa probable / unas causas probables.",
   },
   {
     term: "article",
