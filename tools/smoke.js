@@ -3508,23 +3508,25 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* The -or ending suggests an article but does not determine it. */
-  {
+  /* The -or and -umbre endings suggest an article but do not determine it. */
+  for (const [ending, article, examples] of [
+    ['-or', 'el', 'el color, el doctor; but la flor, la labor'],
+    ['-umbre', 'la', 'la costumbre, la cumbre; but el alumbre'],
+  ]) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
-    const examples = 'el color, el doctor; but la flor, la labor';
     const openRegion = (name) => tab.locator('.map-cell').filter({ has: tab.locator('.node-label').getByText(name, { exact: true }) }).locator('.node').click();
     for (const name of ['Los Cimientos', 'El o La']) {
       await tab.goto(base + '/index.html');
       await openRegion(name);
       await tab.locator('.codex-link').click();
       if (name === 'Los Cimientos') await tab.getByRole('button', { name: 'Gender', exact: true }).click();
-      const entry = tab.locator(name === 'Los Cimientos' ? 'tr' : '.codex .card.lift').filter({ has: tab.getByText('-or', { exact: true }) });
-      const usual = entry.getByText('usually el', { exact: true });
+      const entry = tab.locator(name === 'Los Cimientos' ? 'tr' : '.codex .card.lift').filter({ has: tab.getByText(ending, { exact: true }) });
+      const usual = entry.getByText(`usually ${article}`, { exact: true });
       const sample = entry.getByText(examples, { exact: true });
-      if (!await usual.isVisible() || !await sample.isVisible()) fail(`${name} Codex does not qualify -or or show the feminine examples`);
+      if (!await usual.isVisible() || !await sample.isVisible()) fail(`${name} Codex does not qualify ${ending} or show its exceptions`);
       else {
         await sample.scrollIntoViewIfNeeded();
         const reachable = await entry.evaluate((el) => {
@@ -3533,34 +3535,35 @@ async function assertScrolls(page, where) {
           range.selectNodeContents(el);
           return [...range.getClientRects()].every((box) => box.left >= frame.left - 1 && box.right <= frame.right + 1);
         });
-        if (!reachable) fail(`${name} Codex clips the -or examples at 280px`);
-        else pass(`${name} Codex shows the usual article and feminine -or examples`);
+        if (!reachable) fail(`${name} Codex clips the ${ending} examples at 280px`);
+        else pass(`${name} Codex shows the usual article and exceptions for ${ending}`);
       }
     }
-    for (const [guess, verdict] of [['el', 'good'], ['la', 'bad']]) {
+    for (const guess of ['el', 'la']) {
+      const verdict = guess === article ? 'good' : 'bad';
       await tab.goto(base + '/index.html');
       await openRegion('Los Cimientos');
-      await tab.evaluate(async () => {
+      await tab.evaluate(async (ending) => {
         const { poolFor } = await import('./src/lib/decks.js');
         const pool = poolFor('rules', 'plain');
-        const index = pool.findIndex((card) => card.id === 'rul:gen:-or');
-        if (index < 0) throw new Error('missing saved -or rule card ID');
+        const index = pool.findIndex((card) => card.id === `rul:gen:${ending}`);
+        if (index < 0) throw new Error(`missing saved ${ending} rule card ID`);
         Math.random = () => (index + 0.5) / pool.length;
-      });
+      }, ending);
       await tab.locator('.stage-btn[data-mode="plain"]').click();
       const mission = tab.locator('.mission');
       const choices = mission.locator('.opt');
-      if (await mission.locator('.prompt').textContent() !== '-or' ||
+      if (await mission.locator('.prompt').textContent() !== ending ||
           await mission.locator('.prompt-sub').textContent() !== 'Which article usually goes with this ending?' ||
           (await choices.allTextContents()).map((s) => s.replace(/^\d+\s*/, '')).sort().join('|') !== 'el|la') {
-        fail('the -or card does not ask for the usual article with both original choices');
+        fail(`the ${ending} card does not ask for the usual article with both original choices`);
       }
-      await assertCardFits(tab, 'the -or rule question at 280×600');
+      await assertCardFits(tab, `the ${ending} rule question at 280×600`);
       await choices.filter({ hasText: new RegExp(`${guess}$`) }).click();
       if (!await mission.locator(`.verdict-${verdict}`).count() || await mission.locator('.feedback .why').textContent() !== `${examples}.`) {
-        fail(`the -or rule card does not grade or explain ${guess} correctly`);
-      } else pass(`the -or rule card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} and shows the feminine examples`);
-      await assertCardFits(tab, 'the -or rule feedback at 280×600');
+        fail(`the ${ending} rule card does not grade or explain ${guess} correctly`);
+      } else pass(`the ${ending} rule card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} and shows the examples`);
+      await assertCardFits(tab, `the ${ending} rule feedback at 280×600`);
     }
     await context.close();
   }
