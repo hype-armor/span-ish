@@ -317,6 +317,52 @@ async function assertScrolls(page, where) {
       pass(`all map labels clear the dock and region buttons at ${width}×${height}`);
     }
   }
+  /* The map explains the next ordinary gate and updates it when a region opens. */
+  for (const count of [1, 2]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.regions = { rules: cleared(count) };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.locator('.map-screen').waitFor();
+    const help = tab.getByRole('button', { name: 'Unlock help', exact: true });
+    const dialog = tab.getByRole('dialog', { name: 'Unlock help', exact: true });
+    const previous = count === 1 ? 'Los Cimientos' : 'La Fragua';
+    const next = count === 1 ? 'La Fragua' : 'El Oído';
+    const firstLocked = tab.getByRole('button', { name: `${next} is locked`, exact: true });
+    const rule = `To unlock ${next}, clear 2 missions in ${previous}.`;
+    const hint = tab.getByText(rule, { exact: true });
+    if (!await help.count() || !await firstLocked.isDisabled() ||
+        await firstLocked.getAttribute('aria-describedby') !== 'route-unlock-hint' || await hint.count() !== 1) {
+      fail(`Ruta does not explain how to unlock ${next}`);
+      await context.close();
+      continue;
+    }
+    if (count === 1) await help.tap();
+    else {
+      const forge = tab.getByRole('button', { name: /^La Fragua,/ });
+      if (!await forge.isEnabled() || await forge.getAttribute('aria-describedby') ||
+          await tab.getByText('To unlock La Fragua, clear 2 missions in Los Cimientos.', { exact: true }).count()) {
+        fail('Ruta still describes La Fragua as locked after two clearances');
+      }
+      await forge.focus();
+      await tab.keyboard.press('Tab');
+      if (!await help.evaluate((el) => el === document.activeElement)) fail('the unlock help is not next in the map Tab order');
+      await tab.keyboard.press('Enter');
+    }
+    await dialog.waitFor();
+    if (!await hint.isVisible() || !await dialog.getByText('Clear 2 missions in each of any 4 regions.', { exact: true }).isVisible()) {
+      fail('ordinary and Arena unlock requirements are not separate in Unlock help');
+    } else pass(`Ruta shows the ${next} requirement after ${count} Los Cimientos clearance(s)`);
+    await tab.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (count === 2 && !await help.evaluate((el) => el === document.activeElement)) fail('dismissing unlock help does not return focus');
+    await assertPageFixed(tab, 'the route unlock requirement');
+    await context.close();
+  }
+
   /* The last map row explains the Arena gate without opening it early. */
   for (const clearedInVerbs of [1, 2]) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true });
@@ -327,10 +373,10 @@ async function assertScrolls(page, where) {
     const tab = await context.newPage();
     await tab.goto(base + '/index.html');
     await tab.locator('.map-screen').waitFor();
-    const help = tab.getByRole('button', { name: 'Arena help', exact: true });
+    const help = tab.getByRole('button', { name: 'Unlock help', exact: true });
     if (clearedInVerbs === 1) {
       const arena = tab.getByRole('button', { name: 'La Arena is locked', exact: true });
-      const dialog = tab.getByRole('dialog', { name: 'Unlock La Arena', exact: true });
+      const dialog = tab.getByRole('dialog', { name: 'Unlock help', exact: true });
       const hint = tab.getByText('Clear 2 missions in each of any 4 regions.', { exact: true });
       if (!await arena.isDisabled() || !await help.isVisible() ||
           await arena.getAttribute('aria-describedby') !== await hint.getAttribute('id')) fail('the locked Arena does not expose its map requirement');
@@ -356,13 +402,22 @@ async function assertScrolls(page, where) {
           await tab.keyboard.press('Enter');
         }
         await dialog.waitFor();
+        const readsFromStart = await dialog.evaluate((el) => {
+          const heading = el.querySelector('h2');
+          const rule = el.querySelector('#route-unlock-hint');
+          const frame = el.getBoundingClientRect();
+          const start = rule.getBoundingClientRect().top;
+          return document.activeElement === heading && el.scrollTop === 0 && start >= frame.top && start < frame.bottom;
+        });
+        if (!readsFromStart) fail('Unlock help does not open at the start of the ordinary rule');
+        await tab.keyboard.press('Tab');
         const close = dialog.getByRole('button', { name: 'Close', exact: true });
         const ruleFits = await hint.evaluate((el) => {
           const text = el.getBoundingClientRect();
           const box = el.closest('dialog').getBoundingClientRect();
           return text.top >= box.top && text.bottom <= box.bottom && text.left >= box.left && text.right <= box.right;
         });
-        if (!ruleFits || !await close.evaluate((el) => el === document.activeElement)) fail('Arena help clips the rule or does not focus Close');
+        if (!ruleFits || !await close.evaluate((el) => el === document.activeElement)) fail('Tab in Unlock help does not reach Close or reveal the Arena rule');
         if (scale === 100) await close.tap();
         else await tab.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
@@ -371,7 +426,9 @@ async function assertScrolls(page, where) {
       }
       await assertPageFixed(tab, 'the map with the Arena requirement');
     } else {
-      if (await help.count()) fail('the open Arena still shows its unlock requirement');
+      if (await help.count() !== 1 || await tab.locator('#arena-unlock-hint').count()) {
+        fail('the open Arena still shows its unlock requirement or blocks ordinary unlock help');
+      }
       await tab.getByRole('button', { name: /^La Arena,/ }).tap();
       await tab.getByRole('heading', { name: 'La Arena', exact: true }).waitFor();
       pass('the Arena opens after a fourth region meets the requirement');
@@ -392,7 +449,7 @@ async function assertScrolls(page, where) {
   else pass('clicking a locked region label stays on the map');
   for (const target of ['name', 'icon', 'Enter']) {
     if (target === 'Enter') {
-      const help = page.getByRole('button', { name: 'Arena help', exact: true });
+      const help = page.getByRole('button', { name: 'Unlock help', exact: true });
       const route = page.getByRole('button', { name: 'Ruta — The road', exact: true });
       const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
       await firstNode.focus();
@@ -403,8 +460,8 @@ async function assertScrolls(page, where) {
       await page.keyboard.press('Shift+Tab');
       const reverseHelp = await focused(help);
       await page.keyboard.press('Shift+Tab');
-      if (!forwardHelp || !dockFocused || !reverseHelp || !await focused(firstNode)) fail('the map tab order does not skip locked regions and include Arena help');
-      else pass('Tab moves between the open region, Arena help, and the dock in both directions');
+      if (!forwardHelp || !dockFocused || !reverseHelp || !await focused(firstNode)) fail('the map tab order does not skip locked regions and include Unlock help');
+      else pass('Tab moves between the open region, Unlock help, and the dock in both directions');
       await page.keyboard.press('Enter');
     } else await clickMapPart(firstNode.locator(target === 'name' ? '.node-label' : '.node-disc'));
     if (!await page.locator('.region-screen').getByRole('heading', { name: 'Los Cimientos', exact: true }).count()) fail(`Los Cimientos does not open through its ${target}`);

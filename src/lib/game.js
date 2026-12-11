@@ -446,7 +446,7 @@ export function streakStatus(game, now) {
 
 /* ---------- what is open ---------- */
 
-const STAGES_TO_ADVANCE = 2;
+export const STAGES_TO_ADVANCE = 2;
 
 export const stagesCleared = (game, regionId) =>
   Object.values((game.regions[regionId] || { stages: {} }).stages).filter((s) => s.cleared).length;
