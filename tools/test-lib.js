@@ -516,6 +516,23 @@ const srs = load("src/lib/srs.js");
     check("a quest reads its counter off the day", [quest.have, quest.done, quest.fraction], [12, true, 1]);
   }
 
+  for (const [day, target] of [[2, 12], [5, 25]]) {
+    const now = new Date(2026, 11, day, 12).getTime();
+    const quest = g.questsFor(g.dayKey(now)).find((q) => q.id === `due${target}`);
+    check(`the ${target}-card quest names new and due cards`, [quest.track, quest.target, quest.text],
+      ["due", target, `Answer ${target} new or due cards correctly`]);
+    const game = g.freshGame(now);
+    game.today.due = target - 1;
+    for (const [right, wasDue, count] of [[true, true, target], [false, true, target - 1], [true, false, target - 1]]) {
+      const result = g.recordMission(game, {
+        answers: [{ id: "example", right, wasDue }], mode: "plain", region: "rules", stage: "recon", now,
+      });
+      const progress = g.questProgress(result.game, quest);
+      check(`the ${target}-card quest counts qualifying correct answers only (right=${right}, eligible=${wasDue})`,
+        [progress.have, progress.done], [count, count === target]);
+    }
+  }
+
   {
     const now = new Date(2026, 11, 8, 12).getTime();
     const quest = g.questsFor(g.dayKey(now)).find((q) => q.id === "ear4");

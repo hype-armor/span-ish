@@ -483,8 +483,8 @@ export function stageOpen(game, regionId, index) {
 /* ---------- daily quests ---------- */
 
 const QUEST_POOL = [
-  { id: "due12", track: "due", target: 12, text: "Clear 12 scheduled items" },
-  { id: "due25", track: "due", target: 25, text: "Clear 25 scheduled items" },
+  { id: "due12", track: "due", target: 12, text: "Answer 12 new or due cards correctly" },
+  { id: "due25", track: "due", target: 25, text: "Answer 25 new or due cards correctly" },
   { id: "flawless1", track: "flawless", target: 1, text: "Finish a mission without a miss" },
   { id: "boss1", track: "boss", target: 1, text: "Beat a boss" },
   { id: "combo8", track: "combo", target: 8, text: "Reach a run of 8 right in a row" },
