@@ -4187,24 +4187,33 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* An accepted suffix variant is not a misspelling of the combined answer. */
+  /* Accepted suffix variants keep their spelling verdict and can use matching examples. */
   {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
-    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.suffixSpeech = [];
+      if (location.search === '?no-speech') window.SpeechSynthesisUtterance = undefined;
+      window.speechSynthesis.speak = ({ text, lang }) => window.suffixSpeech.push([text, lang]);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
     const tab = await context.newPage();
-    for (const [prompt, typed, verdict, explanation] of [
-      ['-ance / -ence', '-ancia', 'Correct', '-ancia / -encia'],
-      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia'],
-      ['-ance / -ence', 'ENCIA', 'Correct', '-ancia / -encia'],
-      ['-able / -ible', '-ible', 'Correct', '-able / -ible'],
-      ['-ance / -ence', '-ación', 'The answer is -ancia / -encia', '-ancia / -encia'],
+    for (const [prompt, typed, verdict, explanation, example, audio = example, action = 'check'] of [
+      ['-ance / -ence', '-ancia', 'Correct', '-ancia / -encia', 'importancia'],
+      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia', 'diferencia'],
+      ['-ance / -ence', '  ENCIA!  ', 'Correct', '-ancia / -encia', 'diferencia'],
+      ['-ance / -ence', '-ancia / -encia', 'Correct', '-ancia / -encia', null, 'importancia'],
+      ['-able / -ible', '-ible', 'Correct', '-able / -ible', null, 'probable'],
+      ['-ance / -ence', '-ación', 'The answer is -ancia / -encia', '-ancia / -encia', null, 'importancia'],
+      ['-ance / -ence', '-encia', 'The answer is -ancia / -encia', '-ancia / -encia', null, 'importancia', 'give-up'],
+      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia', 'diferencia', null, 'no-speech'],
       ['-tion', '-cion', 'Correct — spelled -ción', '-ción'],
       ['-tion', 'cion', 'Correct — spelled ción', '-ción'],
       ['-tion', 'cio\u0301n', 'Correct', '-ción'],
       ['-tion', 'ción!', 'Correct', '-ción'],
     ]) {
-      await tab.goto(base + '/index.html');
+      await tab.goto(base + '/index.html' + (action === 'no-speech' ? '?no-speech' : ''));
       await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
       await tab.evaluate(async (question) => {
         const { poolFor } = await import('./src/lib/decks.js');
@@ -4220,11 +4229,26 @@ async function assertScrolls(page, where) {
         continue;
       }
       await tab.getByRole('textbox', { name: 'Your answer' }).fill(typed);
-      await tab.getByRole('button', { name: 'Check', exact: true }).click();
+      await tab.getByRole('button', { name: action === 'give-up' ? "I don't know" : 'Check', exact: true }).click();
       const actual = await tab.locator('.verdict-text').textContent();
       const why = await tab.locator('.feedback .why').textContent();
       if (actual !== verdict || !why.includes(explanation)) fail(`${prompt}, ${typed}: wrong suffix feedback (${actual})`);
       else pass(`${prompt}, ${typed}: shows ${verdict}`);
+      if (example ? !why.endsWith(`Example: ${example}.`) : why.includes('Example:')) {
+        fail(`${prompt}, ${typed}: wrong matching example`);
+      }
+      const hearIt = tab.getByRole('button', { name: 'Hear it', exact: true });
+      if (action === 'no-speech') {
+        if (await hearIt.count() || !await tab.getByText('Audio unavailable.', { exact: true }).isVisible()) {
+          fail('suffix feedback does not preserve the missing-audio notice');
+        }
+      } else if (audio) {
+        await hearIt.click();
+        if (JSON.stringify(await tab.evaluate(() => window.suffixSpeech)) !== JSON.stringify([[audio, 'es-MX']])) {
+          fail(`${prompt}, ${typed}: requests the wrong feedback audio`);
+        } else pass(`${prompt}, ${typed}: requests ${audio}`);
+      }
+      if (example) await assertCardFits(tab, 'matched suffix feedback at 280×600');
     }
     await context.close();
   }

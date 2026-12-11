@@ -41,11 +41,17 @@ function rulesDeck() {
   const suffixCards = suffixes.map((r) => {
     /* "-ance / -ence" should accept either half, with or without the hyphen. */
     const accepted = [r.es];
+    const feedbackExamples = [];
     for (const half of r.es.split(" / ")) {
-      accepted.push(half, half.replace(/^-/, ""));
+      const ending = half.replace(/^-/, "");
+      const forms = [half, ending];
+      accepted.push(...forms);
+      const word = r.feedbackWords?.[half];
+      if (word) feedbackExamples.push({ forms, word });
     }
     return {
       id: "rul:sfx:" + r.en, kind: "type", mod: "rules",
+      ...(feedbackExamples.length ? { feedbackExamples } : {}),
       q: r.en, sub: "Which Spanish ending?",
       a: accepted, canon: r.es, audio: r.ex[0][1],
       why: `${r.en} → ${r.es}. ${r.note}`,

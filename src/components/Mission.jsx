@@ -371,6 +371,10 @@ export function Mission({ region, stage, focusQuestion, progress, onFinish, onEx
     if (Array.isArray(card.a)) spellingCue = variantSpellingCue(typed, card.a);
     else if (writtenSpelling(typed) !== writtenSpelling(card.canon)) spellingCue = card.canon;
   }
+  const feedbackExample = verdict === "right" && typed
+    ? card.feedbackExamples?.find(({ forms }) => matches(typed, forms, card.strict))?.word
+    : undefined;
+  const feedbackAudio = feedbackExample ?? card.audio;
   const hasBlank = card.q && card.q.indexOf(BLANK) >= 0;
   const ambush = mode === "ambush" && card.kind === "mc" && card.opts.length === 2;
   const forge = mode === "forge" ? forgeParts(card) : null;
@@ -551,14 +555,17 @@ export function Mission({ region, stage, focusQuestion, progress, onFinish, onEx
                       <span className="mono">{card.canon || card.a}</span>
                     )}
                   </span>
-                  {card.audio && (hasSpeechSynthesis() ? (
-                    <button className="speak" onClick={() => speak(card.audio)} aria-label="Hear it">▶</button>
+                  {feedbackAudio && (hasSpeechSynthesis() ? (
+                    <button className="speak" onClick={() => speak(feedbackAudio)} aria-label="Hear it">▶</button>
                   ) : (
                     <span className="feedback-audio-note">Audio unavailable.</span>
                   ))}
                 </div>
 
-                <div className="why"><Glossed>{card.why}</Glossed></div>
+                <div className="why">
+                  <Glossed>{card.why}</Glossed>
+                  {feedbackExample && <> Example: <span className="mono">{feedbackExample}</span>.</>}
+                </div>
 
                 <div className="sched">
                   {verdict === "right"

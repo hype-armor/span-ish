@@ -74,6 +74,7 @@ window.MX.suffixes = [
   {
     en: "-ance / -ence",
     es: "-ancia / -encia",
+    feedbackWords: { "-ancia": "importancia", "-encia": "diferencia" },
     re: /(ance|ence)$/i,
     tail: "ancia",
     ex: [["importance", "importancia"], ["difference", "diferencia"], ["experience", "experiencia"]],
