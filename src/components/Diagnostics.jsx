@@ -43,7 +43,7 @@ function ScheduleDiagnostics({ progress }) {
       /* Sentence prompts carry the blank glyph, which reads oddly out of the
          drill; show it as an ordinary gap. */
       const label = (card.diagnosticLabel || card.q || card.canon || card.a || "").replace(/⌷/g, "___");
-      map.set(card.id, label.trim());
+      map.set(card.id, { label: label.trim(), wrap: !!card.diagnosticLabel });
     }
     return map;
   }, []);
@@ -67,7 +67,10 @@ function ScheduleDiagnostics({ progress }) {
     .filter(([id, item]) => labelFor.has(id) && (item.lapses || 0) >= LEECH_THRESHOLD)
     .sort((a, b) => (b[1].lapses || 0) - (a[1].lapses || 0))
     .slice(0, 12)
-    .map(([id, item]) => ({ id, lapses: item.lapses, label: labelFor.get(id) || id }));
+    .map(([id, item]) => {
+      const { label, wrap } = labelFor.get(id);
+      return { id, lapses: item.lapses, label: label || id, wrap };
+    });
 
   return (
     <div className="panel">
@@ -135,7 +138,7 @@ function ScheduleDiagnostics({ progress }) {
           <div className="requeue">
             <div className="requeue-l">
               {leeches.map((l) => (
-                <span key={l.id}>{l.label} · {l.lapses}</span>
+                <span key={l.id} className={l.wrap ? "diagnostic-label" : undefined}>{l.label} · {l.lapses}</span>
               ))}
             </div>
           </div>

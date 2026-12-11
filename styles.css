@@ -706,6 +706,9 @@ body {
      Truncated with the full text on hover and in the title. */
   max-width: min(24ch, 47%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+.lab-screen .requeue-l .diagnostic-label {
+  box-sizing: border-box; max-width: 100%; white-space: normal; overflow-wrap: anywhere;
+}
 @media (max-width: 320px) {
   /* Count chip padding and the gap in the row budget. Otherwise two long
      chips can wrap even though each appears to be less than half the row. */

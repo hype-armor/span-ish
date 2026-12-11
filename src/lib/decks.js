@@ -232,6 +232,7 @@ function pastDeck() {
     return {
       id: "prets:" + v.v, kind: "type", mod: "past",
       q: v.v, sub: "Type the yo preterite",
+      diagnosticLabel: `${v.v} (preterite)`,
       a: yo, canon: yo, audio: yo,
       why: `Stem ${v.stem} — ${v.f}. ${v.n}`,
     };
@@ -312,6 +313,7 @@ function subjunctiveDeck() {
   const formationCards = [...content.imperfectSubjunctiveRegular, ...fromPreterite].map((v) => ({
     id: "isf:" + v.v, kind: "type", mod: "subjunctive",
     q: v.v, sub: "Type the -ra form of the yo imperfect subjunctive",
+    diagnosticLabel: `${v.v} (imperfect subjunctive)`,
     a: v.a, canon: v.a, audio: v.a,
     why: `${v.ellos} → drop -ron → ${v.a}. The ellos preterite is the whole recipe.`,
   }));

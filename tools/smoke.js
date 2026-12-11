@@ -4369,6 +4369,46 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Bare verb prompts in different tenses must have distinct Lab labels. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    for (const id of ['prets:tener', 'isf:tener', 'isf:hablar']) {
+      save.items[id] = { right: 1, wrong: 5, streak: 0, ease: 2.4, interval: 1, due: 1, last: 1, lapses: id === 'isf:hablar' ? 4 : 3 };
+    }
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.getByText('Cards you keep missing', { exact: true }).waitFor();
+    const list = tab.locator('.lab-screen .panel').filter({ hasText: 'How the schedule is doing' }).locator('.requeue-l');
+    const expected = ['hablar (imperfect subjunctive) · 4', 'tener (preterite) · 3', 'tener (imperfect subjunctive) · 3'];
+    const entries = await list.locator('span').allTextContents();
+    if (JSON.stringify(entries) !== JSON.stringify(expected)) fail(`Lab shows the wrong tense labels, counts, or order: ${entries.join(', ')}`);
+    else pass('Lab distinguishes tener preterite from imperfect subjunctive and preserves miss counts and order');
+    for (const scale of [100, 200]) {
+      const fits = await list.evaluate((el, scale) => {
+        const chips = [...el.querySelectorAll('span')];
+        if (scale === 200) {
+          for (const chip of chips) chip.style.fontSize = `${2 * parseFloat(getComputedStyle(chip).fontSize)}px`;
+        }
+        const listBox = el.getBoundingClientRect();
+        return chips.every((chip) => {
+          const range = document.createRange();
+          range.selectNodeContents(chip);
+          const box = chip.getBoundingClientRect();
+          return box.left >= listBox.left - 1 && box.right <= listBox.right + 1 &&
+            [...range.getClientRects()].every((text) => text.left >= box.left - 1 && text.right <= box.right + 1);
+        });
+      }, scale);
+      if (!fits) fail(`Lab tense labels clip at 280px and ${scale}% text`);
+    }
+    await assertPageFixed(tab, 'Lab tense labels at 280×600');
+    if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== JSON.stringify(save)) fail('Lab tense labels change saved progress');
+    await context.close();
+  }
+
   /* Lab labels shared suffix history by rule and excludes retired cards. */
   {
     const context = await browser.newContext();
