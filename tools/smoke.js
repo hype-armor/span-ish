@@ -5192,8 +5192,25 @@ async function assertScrolls(page, where) {
     }
     await assertPageFixed(tab, 'Today with complete and incomplete quests at 280×600');
     await tab.click('.dock-btn[aria-label^="Ruta"]');
-    await tab.setViewportSize({ width: 390, height: 844 });
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    const enabledSizes = tab.locator('.stage-btn:not(:disabled) .stage-size');
+    const lockedSizes = tab.locator('.stage-btn:disabled .stage-size');
+    if ((await enabledSizes.allTextContents()).join(',') !== '6,8,14' || (await lockedSizes.allTextContents()).join(',') !== '10') {
+      fail('Los Cimientos does not show the original enabled and locked mission counts');
+    }
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const size of await enabledSizes.all()) {
+        await size.scrollIntoViewIfNeeded();
+        const ratio = contrast(...await size.evaluate(onSolidBackground));
+        const result = `Los Cimientos ${await size.textContent()}-card mission count has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'Los Cimientos mission counts at 280×600');
+    await tab.setViewportSize({ width: 390, height: 844 });
     await tab.click('.codex-link');
     await tab.getByRole('button', { name: 'Suffix map', exact: true }).click();
     for (const [screen, selector, requiredHeader] of [
