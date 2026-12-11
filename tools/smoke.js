@@ -759,6 +759,46 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The level bar exposes mastery earned within this level, not lifetime points or XP. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
+    await noWebfont(context);
+    const words = ['carro', 'computadora', 'celular', 'camión', 'alberca', 'jugo', 'platicar'];
+    for (const [cards, level, current, target] of [[0, 1, 0, 12], [1, 1, 2, 12], [6, 2, 0, 36], [7, 2, 2, 36]]) {
+      const save = JSON.parse(UNLOCKED);
+      Object.assign(save.game.today, { key: '2026-12-08', due: 3, xp: 100 });
+      for (const word of words.slice(0, cards)) {
+        save.items[`mex:${word}`] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 3, due: 1, last: 1, lapses: 0 };
+      }
+      const tab = await context.newPage();
+      await tab.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+      await tab.clock.setFixedTime(Date.parse('2026-12-08T12:00:00Z'));
+      await tab.goto(base + '/index.html');
+      const cdp = await context.newCDPSession(tab);
+      const { root } = await cdp.send('DOM.getDocument');
+      for (const [selector, name, now, max, text] of [
+        ['.hud-lv-bar', `Level ${level}: mastery points toward level ${level + 1}`, current, target, `${current} of ${target} mastery points`],
+        ['.hud-goal', 'Daily goal: correct answers on new or due cards', 3, 15, '3 of 15'],
+      ]) {
+        const bar = tab.locator(selector);
+        await bar.waitFor();
+        const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+        const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+        const progress = nodes.find((node) => !node.ignored && node.role?.value === 'progressbar');
+        const bounds = Object.fromEntries((progress?.properties ?? []).map(({ name, value }) => [name, value.value]));
+        const fill = parseFloat(await bar.locator('i').evaluate((el) => el.style.width));
+        // Chromium's AX tree includes the numeric progress range, but not aria-valuetext here.
+        if (progress?.name?.value !== name || progress?.value?.value !== now || bounds.valuemin !== 0 || bounds.valuemax !== max ||
+            await bar.getAttribute('aria-valuetext') !== text || !Number.isFinite(fill) || Math.abs(fill - 100 * now / max) > 0.0001 ||
+            await bar.evaluate((el) => el.tabIndex >= 0)) {
+          fail(`${name} does not expose ${text} with the same fill and unchanged Tab order`);
+        } else pass(`${name} exposes ${text} without adding a Tab stop`);
+      }
+      await tab.close();
+    }
+    await context.close();
+  }
+
   /* Learning cards contribute mastery points before they become mature. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
