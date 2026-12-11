@@ -2793,6 +2793,59 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Preterite querer can express a wish without saying an attempt happened. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.quererSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.quererSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openPast = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    };
+    await openPast();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'querer', exact: true }) });
+    const cells = await row.getByRole('cell').allTextContents();
+    if (cells[1] !== 'quiso — wanted; the context can suggest an attempt · no quiso — refused' || cells[2] !== 'quería — wanted') {
+      fail('the querer Codex row does not distinguish wanting from an implied attempt');
+    } else pass('the querer Codex row does not require an attempt');
+    await openPast();
+    const stage = tab.locator('.stage-btn[data-mode="plain"]');
+    const size = Number(await stage.locator('.stage-size').textContent());
+    await tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        const [first] = buildRound(poolFor('past', 'plain'), size, {}, Date.now());
+        if (first?.id === 'pret:querer:quisieron' && first.q.endsWith('pagar la cuenta.')) { Math.random = rng(seed); return; }
+      }
+      throw new Error('cannot draw the saved pagar la cuenta variant');
+    }, size);
+    await stage.click();
+    const mission = tab.locator('.mission');
+    if (!(await mission.locator('.prompt').textContent()).endsWith('pagar la cuenta.')) fail('the querer regression test drew the wrong sentence');
+    const input = mission.getByRole('textbox', { name: 'Your answer' });
+    await input.fill('quisieron');
+    await input.press('Enter');
+    if (!await mission.locator('.verdict-good').count() ||
+        await mission.locator('.feedback .why').textContent() !== 'quisieron pagar la cuenta. — They wanted to pay the bill.') {
+      fail('the pagar la cuenta card does not accept quisieron and explain what it means');
+    } else pass('the pagar la cuenta card still accepts quisieron and translates it as wanted');
+    await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+    if ((await tab.evaluate(() => window.quererSpeech)).join('|') !== 'quisieron pagar la cuenta.') fail('the querer card speech text changed');
+    await assertCardFits(tab, 'the querer feedback at 280×600');
+    await context.close();
+  }
+
   /* The -or ending suggests an article but does not determine it. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

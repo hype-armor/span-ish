@@ -679,7 +679,7 @@ export const CODEX = {
             </tr>
             <tr>
               <td className="key">querer</td>
-              <td><b>quiso</b> — tried to · <b>no quiso</b> — refused</td>
+              <td><b>quiso</b> — wanted; the context can suggest an attempt · <b>no quiso</b> — refused</td>
               <td className="dim">quería — wanted</td>
             </tr>
             <tr>
