@@ -356,7 +356,7 @@ function mexicanismosDeck() {
   /* Where Mexico and Spain agree there is nothing to drill. */
   return content.mexicanismos.filter((w) => w.mx !== w.sp).map((w) => ({
     id: "mex:" + w.mx, kind: "type", mod: "mexicanismos",
-    q: w.en, sub: "Type the Mexican word",
+    q: w.en, sub: w.sub ?? "Type the Mexican word",
     a: w.alts ? [w.mx, ...w.alts] : w.mx, canon: w.mx, audio: w.mx,
     why: `Spain says ${w.sp}. ${w.n}`,
   }));

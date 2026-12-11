@@ -3915,7 +3915,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* La Calle gives ticket context and accepts Mexican alternatives without spelling warnings. */
+  /* La Calle gives target clues and accepts Mexican alternatives without spelling warnings. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -3940,6 +3940,10 @@ async function assertScrolls(page, where) {
     const ticketCells = await ticket.getByRole('cell').allTextContents();
     if (ticketCells.slice(1).join('|') !== `billete|bus ticket|${ticketNote}`) fail('the La Calle Codex does not describe the bus ticket contrast');
     else pass('the La Calle Codex distinguishes the bus ticket and banknote meanings');
+    const checkRow = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play checar', exact: true }) });
+    if ((await checkRow.getByRole('cell').allTextContents()).slice(1).join('|') !== "comprobar|to check|From English 'check'. Checa esto.") {
+      fail('the checar clue changes the Codex translation or note');
+    }
     for (const [canon, prompt, guess, verdict] of [
       ['celular', 'cell phone', 'cel', 'good'],
       ['celular', 'cell phone', 'celular', 'good'],
@@ -3950,6 +3954,9 @@ async function assertScrolls(page, where) {
       ['boleto', 'bus ticket', 'boleto', 'good'],
       ['boleto', 'bus ticket', 'entrada', 'bad'],
       ['boleto', 'bus ticket', 'billete', 'bad'],
+      ['checar', 'to check', 'checar', 'good'],
+      ['checar', 'to check', 'revisar', 'bad'],
+      ['checar', 'to check', 'chequear', 'bad'],
     ]) {
       await openRegion();
       await tab.evaluate(async (word) => {
@@ -3962,6 +3969,12 @@ async function assertScrolls(page, where) {
       await tab.click('.stage-btn[data-mode="plain"]');
       const mission = tab.locator('.mission');
       const input = mission.locator('.answer-input');
+      const subtitle = mission.locator('.prompt-sub');
+      const expectedSubtitle = canon === 'checar' ? 'Type the two-syllable Mexican verb borrowed from English ‘check’.' : 'Type the Mexican word';
+      if (!await subtitle.isVisible() || await subtitle.textContent() !== expectedSubtitle || await mission.locator('.feedback').count()) {
+        fail(`La Calle does not show the expected pre-answer instruction for ${prompt}`);
+      }
+      if (canon === 'checar') await assertCardFits(tab, 'the La Calle borrowing clue at 280×600');
       if (canon === 'boleto') {
         if (await mission.locator('.prompt').textContent() !== prompt) fail('the boleto card does not specify a bus ticket before the answer');
         await assertCardFits(tab, 'the La Calle bus ticket question at 280×600');
@@ -3988,6 +4001,12 @@ async function assertScrolls(page, where) {
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the bus ticket card does not request its canonical audio');
         await assertCardFits(tab, 'the La Calle bus ticket feedback at 280×600');
+      } else if (canon === 'checar') {
+        if (await mission.locator('.feedback .why').textContent() !== "Spain says comprobar. From English 'check'. Checa esto.") {
+          fail('the checar feedback does not retain its original explanation');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the checar card does not request its canonical audio');
       }
     }
     await context.close();
