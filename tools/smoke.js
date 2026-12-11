@@ -4716,6 +4716,57 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A single r can also represent the trill inside a word. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.trillSpeech = [];
+      window.speechSynthesis.speak = ({ text, lang }) => window.trillSpeech.push([text, lang]);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.getByRole('button', { name: /^El Oído,/ }).click();
+    };
+    const examples = 'perro, rojo, carro, enredo';
+    const answer = 'Trilled — as is any r that starts a word';
+    const note = 'Within a word, a single r is also trilled after n, l, or s, as in enredo.';
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    const play = tab.getByRole('button', { name: 'Play rr examples', exact: true });
+    const row = tab.getByRole('row').filter({ has: play });
+    const cells = await row.getByRole('cell').allTextContents();
+    if (cells[0] !== 'rr' || cells[1] !== `${answer}. ${note}` || !cells[2]?.includes(examples)) {
+      fail('the rr Codex row does not contrast double rr, initial r, and r after n, l, or s');
+    }
+    await play.press('Enter');
+    if (JSON.stringify(await tab.evaluate(() => window.trillSpeech)) !== JSON.stringify([[examples, 'es-MX']])) {
+      fail('the rr Codex audio does not request all four examples');
+    }
+    await openRegion();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', 'plain');
+      const index = pool.findIndex((card) => card.id === 'snd:rr');
+      if (index < 0) throw new Error('missing rr drill fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== 'rr') fail('the trill test did not draw snd:rr');
+    await mission.getByRole('button', { name: /Trilled — as is any r that starts a word$/ }).click();
+    if (!await mission.locator('.verdict-good').count() ||
+        await mission.locator('.feedback .why').textContent() !== `As in ${examples}. ${note}`) {
+      fail('the rr drill does not keep the keyed answer and explain single r inside a word');
+    } else pass('the rr Codex and drill explain single r after n, l, or s without changing the answer');
+    await assertCardFits(tab, 'the rr feedback at 280×600');
+    await context.close();
+  }
+
   /* The y in yo is a consonant; the final y in hoy is part of the vowel sound. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

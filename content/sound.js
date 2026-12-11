@@ -31,7 +31,10 @@ window.MX.consonants = [
     n: "The comparison is for consonant y, as in yo. The final y in hoy is i-like, in the same syllable as o.",
   },
   { l: "ñ", r: "ny, as in canyon", w: "año, mañana, niño" },
-  { l: "rr", r: "Trilled — as is any r that starts a word", w: "perro, rojo, carro" },
+  {
+    l: "rr", r: "Trilled — as is any r that starts a word", w: "perro, rojo, carro, enredo",
+    n: "Within a word, a single r is also trilled after n, l, or s, as in enredo.",
+  },
   { l: "v", r: "Identical to b. Spanish has no English v sound", w: "vino, vaca, verde" },
   { l: "z / ce / ci", r: "Always s. Mexico has no 'th' sound", w: "zapato, cinco, gracias" },
   { l: "qu", r: "k — the u is silent", w: "que, quién, aquí" },
