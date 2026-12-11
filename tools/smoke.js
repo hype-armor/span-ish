@@ -5032,6 +5032,59 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* The taxi explanation distinguishes x between vowels from x before a consonant. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.taxiSpeech = [];
+      window.speechSynthesis.speak = ({ text, lang }) => window.taxiSpeech.push([text, lang]);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.getByRole('button', { name: /^El Oído,/ }).click();
+    };
+    const note = 'In taxi and éxito, x is between vowels and sounds like ks. Before a consonant, as in experto, it can also sound like s.';
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'The letter x', exact: true }).click();
+    const play = tab.getByRole('button', { name: 'Play taxi', exact: true });
+    const card = tab.locator('.codex .card.lift').filter({ has: play });
+    if (await card.locator('.card-k').textContent() !== 'taxi, éxito, experto' ||
+        await card.locator('.x-sound-label').textContent() !== 'ks' || await card.locator('.card-v').textContent() !== note) {
+      fail('the ks Codex note does not explain the position of x in its examples');
+    } else pass('the ks Codex note distinguishes between-vowel and pre-consonant x');
+    await play.press('Enter');
+    if (JSON.stringify(await tab.evaluate(() => window.taxiSpeech)) !== '[["taxi","es-MX"]]') fail('the ks Codex example does not request taxi');
+    await assertPageFixed(tab, 'the letter x Codex chapter at 280×600');
+    await openRegion();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', 'plain');
+      const index = pool.findIndex((card) => card.id === 'x:ks');
+      if (index < 0) throw new Error('missing taxi drill fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    const choices = mission.locator('.opt');
+    if (await mission.locator('.prompt').textContent() !== 'taxi' ||
+        (await choices.allTextContents()).map((s) => s.replace(/^\d+\s*/, '')).sort().join('|') !== 'h|ks|s|sh') {
+      fail('the taxi drill does not keep its prompt and four options');
+    }
+    await choices.filter({ hasText: /ks$/ }).click();
+    if (!await mission.locator('.verdict-good').count() || await mission.locator('.feedback .why').textContent() !== note) {
+      fail('the taxi drill does not accept ks and explain the position of x');
+    } else pass('the taxi drill accepts ks and explains the position of x');
+    await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+    if (JSON.stringify(await tab.evaluate(() => window.taxiSpeech)) !== '[["taxi","es-MX"]]') fail('the taxi drill does not request the original audio');
+    await assertCardFits(tab, 'the taxi drill feedback at 280×600');
+    await context.close();
+  }
+
   /* The y in yo is a consonant; the final y in hoy is part of the vowel sound. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

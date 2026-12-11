@@ -48,7 +48,7 @@ window.MX.xSounds = [
     ex: "México",
     n: "Frozen old spelling. Never 'ks' — it's MÉ-hi-co."
   },
-  { w: "taxi, éxito, experto", s: "ks", ex: "taxi", n: "The Latin default, same as English." },
+  { w: "taxi, éxito, experto", s: "ks", ex: "taxi", n: "In taxi and éxito, x is between vowels and sounds like ks. Before a consonant, as in experto, it can also sound like s." },
   { w: "Xochimilco, xilófono", s: "s", ex: "Xochimilco", n: "An x starting a word is usually just s." },
   {
     w: "mixiote, Uxmal, Xcaret",
