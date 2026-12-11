@@ -219,7 +219,7 @@ body {
 .hud-goal-bar { flex: 1; height: 6px; border-radius: 999px; background: var(--line); overflow: hidden; }
 .hud-goal-bar > i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .5s; }
 .hud-goal-bar[data-met="true"] > i { background: var(--good); }
-.hud-goal-n { font-size: 11.5px; font-weight: 700; color: var(--faint); font-variant-numeric: tabular-nums; }
+.hud-goal-n { font-size: 11.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .hud-right { display: flex; align-items: center; gap: 6px; flex: none; }
 .hud-chip {
   font-size: 11.5px; font-weight: 700; padding: 3px 8px; border-radius: 999px;

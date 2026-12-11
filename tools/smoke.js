@@ -102,6 +102,28 @@ const UNLOCKED = JSON.stringify({
   },
 });
 
+function luminance(color) {
+  const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
+  if (!rgb) throw new Error(`expected an opaque sRGB color, got ${color}`);
+  const [r, g, b] = rgb.slice(1).map((value) => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(color, background) {
+  const a = luminance(color), b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+function onSolidBackground(el) {
+  for (let layer = el; layer; layer = layer.parentElement) {
+    const { backgroundColor, backgroundImage } = getComputedStyle(layer);
+    if (backgroundImage !== 'none') throw new Error('the text has a non-solid background');
+    if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
+  }
+  throw new Error('the text has no opaque backing color');
+}
+
 /* Rule one, everywhere: the frame does not move. The strip and the dock are
    fixed furniture, and a page that scrolls would carry them off. */
 async function assertPageFixed(page, where) {
@@ -1148,9 +1170,9 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* The HUD exposes the same capped daily-goal progress as it displays. */
-  for (const count of [-1, 0, 5, 15, 16]) {
-    const context = await browser.newContext({ timezoneId: 'UTC' });
+  /* The HUD displays readable goal progress and exposes the same capped value. */
+  for (const count of [-1, 0, 7, 15, 16]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.game.today = { ...save.game.today, key: '2026-12-08', due: count, goalMet: count >= 15 };
@@ -1167,6 +1189,17 @@ async function assertScrolls(page, where) {
         await goal.locator('.hud-goal-n').textContent() !== `${expected}/15`) {
       fail(`the HUD daily-goal display and accessible value disagree at ${count} answers`);
     } else pass(`the HUD describes the displayed daily goal at ${count} answers`);
+    if (count === 7 || count === 15) {
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        const ratio = contrast(...await goal.locator('.hud-goal-n').evaluate(onSolidBackground));
+        const result = `the HUD daily goal at ${count}/15 has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+      await assertPageFixed(tab, `Ruta with daily goal at ${count}/15 at 280×600`);
+    }
     await context.close();
   }
 
@@ -5715,27 +5748,6 @@ async function assertScrolls(page, where) {
     const tab = await context.newPage();
     await tab.clock.setFixedTime(Date.parse('2026-12-08T12:00:00Z'));
     await tab.goto(base + '/index.html');
-    const luminance = (color) => {
-      const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
-      if (!rgb) throw new Error(`expected an opaque sRGB color, got ${color}`);
-      const [r, g, b] = rgb.slice(1).map((value) => {
-        const channel = Number(value) / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const contrast = (color, background) => {
-      const a = luminance(color), b = luminance(background);
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    };
-    const onSolidBackground = (el) => {
-      for (let layer = el; layer; layer = layer.parentElement) {
-        const { backgroundColor, backgroundImage } = getComputedStyle(layer);
-        if (backgroundImage !== 'none') throw new Error('the text has a non-solid background');
-        if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
-      }
-      throw new Error('the text has no opaque backing color');
-    };
     const hudChips = [
       ['due count', tab.locator('.hud-chip.due'), '2 due', '2 items due'],
       ['at-risk streak count', tab.locator('.hud-chip.streak[data-risk="true"]'), '🔥 3', '3 day streak'],
