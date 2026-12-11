@@ -4110,7 +4110,7 @@ async function assertScrolls(page, where) {
 
   /* Ambush swipes start on the choices, and tapping a choice still works. */
   {
-    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true, isMobile: true });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
@@ -4127,10 +4127,26 @@ async function assertScrolls(page, where) {
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
       const stage = tab.locator('.stage-btn[data-mode="ambush"]');
-      const note = await stage.locator('.stage-text > em').innerText();
-      if (!/tap an answer.*swipe left or right across the choices/i.test(note)) fail('the Ambush briefing omits tapping or the swipe area');
+      const note = stage.locator('.stage-text > em');
+      const copy = await note.innerText();
+      const seconds = /^You have (\d+) seconds per choice card, starting with the first\./.exec(copy)?.[1];
+      if (seconds !== '7' || !/tap an answer.*swipe left or right across the choices/i.test(copy)) {
+        fail('the Ambush briefing omits the first-card limit, tapping, or the swipe area');
+      }
+      await note.scrollIntoViewIfNeeded();
+      const fits = await note.evaluate((el) => {
+        const card = el.closest('.stage-btn').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].every((line) =>
+          line.left >= card.left && line.right <= card.right && line.top >= card.top && line.bottom <= card.bottom);
+      });
+      if (!fits) fail('the Ambush briefing clips at 280×600');
       await stage.tap();
       await choices.first().waitFor();
+      const timer = tab.getByRole('meter', { name: 'Mission countdown', exact: true });
+      if (!seconds || await timer.getAttribute('aria-valuemax') !== seconds) fail('the first Ambush card countdown does not match its briefing');
+      else pass('the Ambush briefing matches the first choice card countdown');
       if (expected === 1) {
         await swipeRight(tab.locator('.mission .prompt'));
         if (await tab.locator('.feedback').count()) fail('a swipe on the Ambush prompt submitted an answer');
