@@ -477,7 +477,7 @@ body {
   background: var(--line-soft); color: var(--muted); white-space: nowrap;
   transition: background .2s, color .2s;
 }
-.stat-chip[data-hot="true"] { background: var(--accent-tint); color: var(--accent); }
+.stat-chip[data-hot="true"] { background: var(--accent-tint); color: var(--hud-amber-text); }
 .stat-chip[data-warn="true"] { background: var(--bad-tint); color: var(--bad); }
 .stat-chip b { font-weight: 900; }
 

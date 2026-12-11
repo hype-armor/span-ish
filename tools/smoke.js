@@ -4782,6 +4782,39 @@ async function assertScrolls(page, where) {
       }
     }
     await assertPageFixed(tab, 'La Calle region mastery legend at 280×600');
+    const answers = await tab.evaluate(() => Object.fromEntries(window.MX.mexicanismos.map((row) => [row.en, row.mx])));
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      await tab.getByRole('button', { name: /^Reconocimiento/ }).click();
+      const mission = tab.locator('.mission');
+      const chip = mission.locator('.stat-chip[data-hot]');
+      for (const count of [1, 2, 3]) {
+        const prompt = await mission.locator('.prompt').textContent();
+        if (!answers[prompt]) throw new Error(`missing La Calle answer for ${prompt}`);
+        const input = mission.getByRole('textbox', { name: 'Your answer' });
+        await input.fill(answers[prompt]);
+        await input.press('Enter');
+        if (count >= 2) {
+          const hot = count === 3;
+          if (await chip.textContent() !== `${count} in a row${hot ? ' ×2' : ''}` ||
+              await chip.getAttribute('data-hot') !== String(hot) ||
+              await mission.locator('.stat-chip.quiet').textContent() !== `${count} right`) {
+            fail(`the ${scheme} mission shows the wrong combo or score at ${count} correct answers`);
+          }
+          await chip.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+          const ratio = contrast(...await chip.evaluate(onSolidBackground));
+          const result = `the mission combo at ${count} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+          if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+          else pass(result);
+        }
+        if (count < 3) await mission.getByRole('button', { name: 'Next', exact: true }).click();
+      }
+      await assertPageFixed(tab, `La Calle with a hot combo in ${scheme} at 280×600`);
+      await mission.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    }
+    // Restore the fixed progress snapshot before checking Today.
+    await tab.reload();
     await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
     for (const scheme of ['light', 'dark']) {
       await tab.emulateMedia({ colorScheme: scheme });
