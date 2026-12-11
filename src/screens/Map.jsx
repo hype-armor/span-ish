@@ -27,7 +27,7 @@ function cellFor(index) {
 
 const RADIUS = 15.9155; // a circle with a circumference of 100, so dasharray is a percentage
 
-export function MapScreen({ game, progress, now, onRegion }) {
+export function MapScreen({ game, progress, now, focusRegion, onRegion }) {
   const open = unlockedRegions(game);
   const arenaLocked = !open.has("arena");
   const ordinary = REGIONS.filter((region) => !region.endless);
@@ -93,6 +93,7 @@ export function MapScreen({ game, progress, now, onRegion }) {
                   data-done={done >= total}
                   data-endless={!!region.endless}
                   disabled={!unlocked}
+                  autoFocus={unlocked && region.id === focusRegion}
                   onClick={() => onRegion(region)}
                   aria-describedby={region.id === next?.id ? "route-unlock-hint" :
                     region.id === "arena" && arenaLocked ? "arena-unlock-hint" : undefined}

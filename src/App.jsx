@@ -260,6 +260,7 @@ export function App() {
               game={game}
               progress={progress}
               now={now}
+              focusRegion={view.focusRegion}
               onRegion={(r) => setView({ at: "region", region: r.id })}
             />
           )}
@@ -275,7 +276,7 @@ export function App() {
                 at: "mission", region: region.id, stage: stage.id, focusQuestion: stage.id === "recon" && nonPointer,
               })}
               onCodex={() => setView({ at: "codex", region: region.id })}
-              onBack={() => setView({ at: "map" })}
+              onBack={() => setView({ at: "map", focusRegion: region.id })}
             />
           )}
 

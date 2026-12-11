@@ -472,6 +472,49 @@ async function assertScrolls(page, where) {
   }
   await page.setViewportSize({ width: 1000, height: 1200 });
 
+  /* Returning from a later region restores its place in the map Tab order. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const active = (locator) => locator.evaluate((el) => el === document.activeElement);
+    const forge = tab.getByRole('button', { name: /^La Fragua,/ });
+    const ear = tab.getByRole('button', { name: /^El Oído,/ });
+    const forgeHeading = tab.getByRole('heading', { name: 'La Fragua', exact: true });
+    const back = tab.getByRole('button', { name: 'Back to the map', exact: true });
+    await forge.focus();
+    await tab.keyboard.press('Enter');
+    await forgeHeading.waitFor();
+    await back.press('Enter');
+    await forge.waitFor();
+    if (!await active(forge)) fail('Back to the map does not restore focus to La Fragua');
+    else pass('Back to the map restores focus to the region just left');
+    await tab.keyboard.press('Tab');
+    if (!await active(ear)) fail('Tab after map return does not continue to the next region');
+    await tab.keyboard.press('Shift+Tab');
+    if (!await active(forge)) fail('Shift+Tab does not return to La Fragua');
+    await forge.press('Enter');
+    await forgeHeading.waitFor();
+    await back.press('Enter');
+    await forge.waitFor();
+    if (await active(forge)) {
+      await tab.keyboard.press('Enter');
+      await forgeHeading.waitFor();
+      pass('Enter immediately after map return opens the same region again');
+    } else fail('the restored map node cannot open the region immediately');
+    const today = tab.getByRole('button', { name: 'Hoy — Today', exact: true });
+    const route = tab.getByRole('button', { name: 'Ruta — The road', exact: true });
+    await today.press('Enter');
+    await route.press('Enter');
+    await forge.waitFor();
+    if (!await active(route)) fail('a normal Ruta dock visit steals focus from the dock');
+    else pass('normal Ruta dock visits keep focus on the dock');
+    await assertPageFixed(tab, 'Ruta after returning from a region at 280×600');
+    await context.close();
+  }
+
   /* A two-chapter Codex reaches a boundary in one step. Do not take focus
      when a footer control activates without holding it. */
   {
