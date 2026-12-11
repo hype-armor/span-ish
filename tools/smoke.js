@@ -2464,7 +2464,34 @@ async function assertScrolls(page, where) {
       await tab.locator('.verdict').waitFor();
       if (!await tab.locator('.verdict-good').count()) fail(`${prompt} no longer accepts ${answer}`);
       else pass(`${prompt} still accepts ${answer}`);
-      if (mod === 'rules') checkRule(await tab.locator('.feedback .why').textContent(), 'the article rule verdict');
+      if (mod === 'rules') {
+        const feedback = tab.locator('.feedback .why');
+        checkRule(await feedback.textContent(), 'the article rule verdict');
+        await tab.setViewportSize({ width: 280, height: 360 });
+        const link = feedback.getByRole('button', { name: 'feminine', exact: true }).first();
+        await link.press('Enter');
+        const dialog = tab.getByRole('dialog', { name: 'feminine', exact: true });
+        const definition = await dialog.locator('.gloss-what').textContent();
+        const example = dialog.locator('.gloss-ex');
+        if (!definition.includes('usually take la in the singular') || !definition.includes('with a stressed a sound') ||
+            !definition.includes('Agreement stays feminine') || await example.count() !== 1 ||
+            await example.textContent() !== 'el agua fría (singular), las aguas frías (plural).') {
+          fail('the feminine glossary does not explain el agua and feminine agreement');
+        } else pass('the feminine glossary explains el agua fría without changing the answer');
+        if (await example.count()) {
+          await example.scrollIntoViewIfNeeded();
+          if (!await example.evaluate((el) => {
+            const frame = el.closest('.gloss-body').getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return [...range.getClientRects()].every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+              line.top >= Math.max(0, frame.top) - 1 && line.bottom <= Math.min(innerHeight, frame.bottom) + 1);
+          })) fail('the feminine examples are not reachable at 280×360');
+        }
+        await tab.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the feminine glossary does not return keyboard focus');
+      }
     }
     await context.close();
   }

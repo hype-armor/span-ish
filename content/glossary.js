@@ -135,7 +135,8 @@ window.MX.glossary = [
   },
   {
     term: "feminine",
-    what: "The gender that takes la. Nouns ending in -a, -ción, -dad and -umbre usually are.",
+    what: "Feminine nouns usually take la in the singular. Use el directly before most singular feminine nouns that begin with a stressed a sound. Agreement stays feminine. Endings like -a, -ción, -dad and -umbre often signal this gender.",
+    ex: "el agua fría (singular), las aguas frías (plural).",
   },
   {
     term: "stress",
