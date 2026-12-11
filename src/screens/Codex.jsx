@@ -3,6 +3,20 @@ import { Scroll } from "../components/Scroll.jsx";
 import { entriesFor } from "../codex/entries.jsx";
 import { hasSpeechSynthesis, useSpeech } from "../lib/speech.js";
 
+function ChapterBody({ Body }) {
+  // The keyed chapter owns its audio. Unmounting it stops only its active speech.
+  const speak = useSpeech({ cancelOnUnmount: true });
+  const audioAvailable = hasSpeechSynthesis();
+  return (
+    <>
+      {!audioAvailable && <p className="lede">Audio playback is unavailable in this browser.</p>}
+      <div className="codex-body">
+        <Body speak={audioAvailable ? speak : null} />
+      </div>
+    </>
+  );
+}
+
 /* The reference material for one region, one entry at a time.
  *
  * This is the half of the app that is read rather than answered, and keeping
@@ -11,7 +25,6 @@ import { hasSpeechSynthesis, useSpeech } from "../lib/speech.js";
  * never actually studied. Here it is a place, and the missions are next door.
  */
 export function CodexScreen({ region, onExit }) {
-  const speak = useSpeech({ cancelOnUnmount: true });
   const entries = entriesFor(region.id);
   const [at, setAt] = useState(0);
   const entry = entries[at];
@@ -53,8 +66,6 @@ export function CodexScreen({ region, onExit }) {
   }, [at]);
 
   if (!entry) return null;
-  const Body = entry.Body;
-  const audioAvailable = hasSpeechSynthesis();
   const step = (delta, button) => {
     const next = Math.max(0, Math.min(entries.length - 1, at + delta));
     if (next === at) return;
@@ -82,10 +93,7 @@ export function CodexScreen({ region, onExit }) {
 
       <div className="screen-body">
         <Scroll label={entry.title} key={entry.id}>
-          {!audioAvailable && <p className="lede">Audio playback is unavailable in this browser.</p>}
-          <div className="codex-body">
-            <Body speak={audioAvailable ? speak : null} />
-          </div>
+          <ChapterBody Body={entry.Body} />
         </Scroll>
       </div>
 

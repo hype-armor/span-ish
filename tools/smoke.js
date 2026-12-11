@@ -4603,11 +4603,29 @@ async function assertScrolls(page, where) {
       } else pass(`${label} requests its original audio`);
     }
     const beforeChapter = await speech();
-    await tab.getByRole('button', { name: 'Five vowels', exact: true }).click();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).press('Enter');
+    if (JSON.stringify(await speech()) !== JSON.stringify(beforeChapter)) fail('selecting the current chapter changed active audio');
+    await tab.getByRole('button', { name: 'Stress', exact: true }).press('Enter');
     const afterChapter = await speech();
-    if (afterChapter.active !== beforeChapter.active || afterChapter.cancels !== beforeChapter.cancels || afterChapter.requests !== beforeChapter.requests) {
-      fail('moving to another Codex chapter interrupted example audio');
-    } else pass('moving to another Codex chapter preserves example audio');
+    if (afterChapter.active || afterChapter.cancels !== beforeChapter.cancels + 1 || afterChapter.requests !== beforeChapter.requests) {
+      fail('changing Codex chapters did not stop the previous example exactly once');
+    } else pass('changing Codex chapters stops the previous example');
+    await tab.getByRole('button', { name: 'Five vowels', exact: true }).click();
+    if (JSON.stringify(await speech()) !== JSON.stringify(afterChapter)) fail('a chapter without owned audio changed the speech queue');
+    await tab.getByRole('button', { name: 'Play casa', exact: true }).click();
+    const beforeNext = await speech();
+    await tab.locator('.codex .screen-foot').getByRole('button', { name: /^Next/ }).press('Enter');
+    const afterNext = await speech();
+    if (afterNext.active || afterNext.cancels !== beforeNext.cancels + 1 || afterNext.requests !== beforeNext.requests) {
+      fail('the Codex footer Next did not stop the previous example exactly once');
+    }
+    await tab.getByRole('button', { name: 'Play h examples', exact: true }).click();
+    const beforeBack = await speech();
+    await tab.locator('.codex .screen-foot').getByRole('button', { name: /Back$/ }).press('Enter');
+    const afterBack = await speech();
+    if (afterBack.active || afterBack.cancels !== beforeBack.cancels + 1 || afterBack.requests !== beforeBack.requests) {
+      fail('the Codex footer Back did not stop the previous example exactly once');
+    } else pass('footer chapter controls stop the previous example');
     const casa = tab.getByRole('button', { name: 'Play casa', exact: true });
     if (await casa.count() !== 1) fail('Five vowels lost the Play casa name');
     const beforeCasa = await speech();
@@ -4636,6 +4654,8 @@ async function assertScrolls(page, where) {
     await tab.evaluate(() => window.speechSynthesis.speak(new SpeechSynthesisUtterance('unowned speech')));
     const unrelated = await speech();
     await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Stress', exact: true }).click();
+    if (JSON.stringify(await speech()) !== JSON.stringify(unrelated)) fail('a silent chapter switch changed unrelated speech');
     await exitCodex();
     await ear.click();
     await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
@@ -4649,8 +4669,13 @@ async function assertScrolls(page, where) {
     await casa.click();
     await tab.evaluate(() => window.finishLessonSpeech());
     const ended = await speech();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    if (JSON.stringify(await speech()) !== JSON.stringify(ended)) fail('a chapter switch canceled finished speech');
+    await tab.getByRole('button', { name: 'Play h examples', exact: true }).click();
+    await tab.evaluate(() => window.finishLessonSpeech());
+    const endedBeforeExit = await speech();
     await exitCodex();
-    if ((await speech()).cancels !== ended.cancels) fail('leaving the Codex canceled speech that had already finished');
+    if (JSON.stringify(await speech()) !== JSON.stringify(endedBeforeExit)) fail('leaving the Codex canceled speech that had already finished');
     else pass('leaving the Codex does not cancel finished speech');
 
     await tab.locator('.codex-link').click();
