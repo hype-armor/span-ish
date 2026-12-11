@@ -27,6 +27,7 @@ function ChapterBody({ Body }) {
 export function CodexScreen({ region, onExit }) {
   const entries = entriesFor(region.id);
   const [at, setAt] = useState(0);
+  const [chapterStatus, setChapterStatus] = useState("");
   const entry = entries[at];
   const rail = useRef(null);
   const titleBox = useRef(null);
@@ -69,8 +70,11 @@ export function CodexScreen({ region, onExit }) {
   const step = (delta, button) => {
     const next = Math.max(0, Math.min(entries.length - 1, at + delta));
     if (next === at) return;
-    // When the focused button becomes disabled, focus the new chapter title.
-    focusChapter.current = button === document.activeElement && (next === 0 || next === entries.length - 1);
+    // When the focused button becomes disabled, its replacement focus announces the title.
+    const hasFocus = button === document.activeElement;
+    focusChapter.current = hasFocus && (next === 0 || next === entries.length - 1);
+    const nextTitle = entries[next].title;
+    setChapterStatus(hasFocus && !focusChapter.current && nextTitle !== entry.title ? nextTitle : "");
     setAt(next);
   };
 
@@ -108,7 +112,10 @@ export function CodexScreen({ region, onExit }) {
                 key={e.id}
                 className="rail-chip"
                 data-on={i === at}
-                onClick={() => setAt(i)}
+                onClick={() => {
+                  setChapterStatus("");
+                  setAt(i);
+                }}
                 aria-current={i === at ? "true" : undefined}
                 title={e.title}
               >
@@ -116,6 +123,7 @@ export function CodexScreen({ region, onExit }) {
               </button>
             ))}
           </nav>
+          <div className="codex-chapter-status" role="status" aria-live="polite" aria-atomic="true">{chapterStatus}</div>
           <footer className="screen-foot">
             <button className="btn ghost" onClick={(e) => step(-1, e.currentTarget)} disabled={at === 0}>‹ Back</button>
             <span className="entry-of">{at + 1} of {entries.length}</span>

@@ -643,6 +643,13 @@ async function assertScrolls(page, where) {
     await page.setViewportSize({ width: 390, height: 844 });
     const heading = page.locator('.codex .screen-title h2');
     const focused = (locator) => locator.evaluate((el) => document.activeElement === el);
+    const status = page.locator('.codex').getByRole('status');
+    const readStatus = async () => await status.count() ? await status.textContent() : null;
+    const mountedStatus = await status.elementHandles();
+    if (mountedStatus.length !== 1 || await readStatus() !== '' ||
+        await status.getAttribute('aria-live') !== 'polite' || await status.getAttribute('aria-atomic') !== 'true') {
+      fail('the Codex does not start with an empty, mounted polite status');
+    }
     for (const [name, delta] of [['Next ›', 1], ['‹ Back', -1]]) {
       const footer = page.locator('.codex .screen-foot');
       const button = footer.getByRole('button', { name, exact: true });
@@ -659,8 +666,13 @@ async function assertScrolls(page, where) {
         if (i === end) {
           if (!await button.isDisabled() || !await focused(heading)) fail(`Codex ${name} does not focus the new chapter title at the boundary`);
           else pass(`Codex ${name} focuses the new chapter title at the boundary`);
+          if (await readStatus() !== '') fail(`Codex ${name} does not leave an empty status at the boundary`);
           break;
         }
+        if (await readStatus() !== title || !mountedStatus[0] ||
+            !await status.evaluate((el, initial) => el === initial, mountedStatus[0])) {
+          fail(`Codex ${name} does not expose chapter ${i + 1} in the same polite status`);
+        } else pass(`Codex ${name} exposes chapter ${i + 1} in its polite status`);
         if (!await focused(button)) {
           fail(`Codex ${name} loses focus before the boundary`);
           break;
@@ -668,10 +680,17 @@ async function assertScrolls(page, where) {
       }
     }
     const lastChip = page.locator('.rail-chip').last();
+    const next = page.locator('.codex .screen-foot').getByRole('button', { name: 'Next ›', exact: true });
+    await next.press('Enter');
+    await lastChip.focus();
+    await next.dispatchEvent('click');
+    if (await readStatus() !== '' || !await focused(lastChip)) fail('unfocused footer navigation retains a stale status or moves focus');
+    await next.press('Enter');
     await lastChip.focus();
     await page.keyboard.press('Enter');
     if (!await focused(lastChip) || await lastChip.getAttribute('aria-current') !== 'true') fail('direct Codex navigation moves focus off the chapter chip');
     else pass('direct Codex navigation keeps focus on the chapter chip');
+    if (await readStatus() !== '') fail('direct Codex navigation retains a stale footer status');
     await page.setViewportSize({ width: 1000, height: 1200 });
   }
   await page.getByRole('button', { name: 'Subjunctive recipe', exact: true }).click();
