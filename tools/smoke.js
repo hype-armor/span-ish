@@ -2960,9 +2960,7 @@ async function assertScrolls(page, where) {
       ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezaba', 'bad'],
     ];
     for (const [id, start, end, options, guess, verdict] of cases) {
-      // The two long market choices need a wider viewport with fallback fonts.
-      const width = id === 'generalmente' ? 320 : 280;
-      await tab.setViewportSize({ width, height: 600 });
+      const width = 280;
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
       const stage = tab.locator('.stage-btn[data-mode="ambush"]');
@@ -2999,8 +2997,28 @@ async function assertScrolls(page, where) {
           fail('the movie-start card did not preserve the prompt and 7-second countdown');
         }
       }
+      const checkMarketChoices = async (state) => {
+        const fits = await choices.evaluateAll((buttons) => {
+          if (buttons.length !== 2) return false;
+          const row = buttons[0].closest('.ambush').getBoundingClientRect();
+          const body = buttons[0].closest('.mission-body').getBoundingClientRect();
+          const boxes = buttons.map((button) => button.getBoundingClientRect());
+          return boxes[0].right <= boxes[1].left && Math.abs(boxes[0].width - boxes[1].width) <= 1 && buttons.every((button, i) => {
+            const b = boxes[i];
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            return b.left >= Math.max(row.left, body.left) - 0.5 && b.right <= Math.min(row.right, body.right) + 0.5 &&
+              b.width >= 44 && b.height >= 44 && [...range.getClientRects()].every((text) =>
+                text.left >= b.left && text.right <= b.right && text.top >= b.top && text.bottom <= b.bottom);
+          });
+        });
+        if (!fits) fail(`the market choice labels or hit areas clip ${state} at ${width}×600`);
+        else pass(`the market choice labels and hit areas fit ${state} at ${width}×600`);
+      };
       await assertCardFits(tab, `the ${id} aspect prompt at ${width}×600`);
+      if (id === 'generalmente') await checkMarketChoices('before grading');
       await choices.getByText(guess, { exact: true }).click();
+      if (id === 'generalmente') await checkMarketChoices('after grading');
       if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${id} graded ${guess} incorrectly`);
       else pass(`${id} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} in the stated context`);
       if (routineAndBackground[id]) {
