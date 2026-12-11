@@ -3098,7 +3098,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Aspect feedback distinguishes routines from background events. */
+  /* Aspect prompts and feedback distinguish routines, background, and completed events. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -3125,6 +3125,8 @@ async function assertScrolls(page, where) {
       ['dos-veces', '', 'a Oaxaca dos veces el año pasado.', ['fui', 'iba'], 'fui', 'good'],
       ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezó', 'good'],
       ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezaba', 'bad'],
+      ['interrupcion', 'Mientras yo cocinaba, alguien ', 'la puerta una sola vez y se fue.', ['tocó', 'tocaba'], 'tocó', 'good'],
+      ['interrupcion', 'Mientras yo cocinaba, alguien ', 'la puerta una sola vez y se fue.', ['tocó', 'tocaba'], 'tocaba', 'bad'],
     ];
     for (const [id, start, end, options, guess, verdict] of cases) {
       const width = 280;
@@ -3203,6 +3205,17 @@ async function assertScrolls(page, where) {
         }
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}tenía ${end}`) fail('the childhood fear card requests the wrong sentence audio');
+      }
+      if (id === 'interrupcion') {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (!why.endsWith('While I was cooking, someone knocked on the door just once and left.')) {
+          fail('the door-knock feedback does not translate the completed event');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}tocó ${end}`) {
+          fail('the door-knock card does not replay the new sentence with tocó');
+        }
+        await assertCardFits(tab, `the door-knock ${verdict} feedback at 280×600`);
       }
       if (id === 'empezo') {
         const why = await mission.locator('.feedback .why').textContent();

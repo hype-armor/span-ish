@@ -85,7 +85,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "interrupcion", cue: "the interruption", mood: "pret",
-    sents: [{ s: "Alguien ___ la puerta mientras yo cocinaba.", pret: "tocó", imp: "tocaba", t: "Someone knocked at the door while I was cooking." }],
+    sents: [{ s: "Mientras yo cocinaba, alguien ___ la puerta una sola vez y se fue.", pret: "tocó", imp: "tocaba", t: "While I was cooking, someone knocked on the door just once and left." }],
   },
   {
     id: "la-edad", cue: "age in the past", mood: "imp",
