@@ -63,6 +63,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "cuando-nino", cue: "the fear was already there when the puppy arrived", mood: "imp",
+    resultsLabel: "tenía miedo",
     sents: [{ s: "De niño, ya ___ mucho miedo a los perros cuando llegó el cachorro.", pret: "tuve", imp: "tenía", t: "As a kid, I was already very afraid of dogs when the puppy arrived." }],
   },
   {
@@ -88,6 +89,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "la-edad", cue: "age in the past", mood: "imp",
+    resultsLabel: "tenía 20 años",
     sents: [{ s: "___ veinte años cuando se casó.", pret: "tuvo", imp: "tenía", t: "She was twenty when she got married." }],
   },
   {

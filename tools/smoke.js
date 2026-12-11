@@ -1708,6 +1708,64 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Two Ambush misses with the same answer still identify both questions. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.clock.setFixedTime(new Date(2026, 11, 2, 12));
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: /^El Pasado,/ }).click();
+    const stage = tab.locator('.stage-btn[data-mode="ambush"]');
+    const size = Number(await stage.locator('.stage-size').textContent());
+    const round = await tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        const cards = buildRound(poolFor('past', 'ambush'), size, {}, Date.now());
+        if (['asp:cuando-nino', 'asp:la-edad'].every((id) => cards.some((card) => card.id === id))) {
+          Math.random = rng(seed);
+          return cards.map(({ id, q, a }) => ({ id, q, a }));
+        }
+      }
+      throw new Error('cannot draw both tenía cards in one Ambush');
+    }, size);
+    const misses = new Map([['asp:cuando-nino', ['tuve', 'tenía miedo']], ['asp:la-edad', ['tuvo', 'tenía 20 años']]]);
+    await stage.click();
+    const mission = tab.locator('.mission.mode-ambush');
+    const expected = [];
+    for (const [index, { id, q, a }] of round.entries()) {
+      const prompt = await mission.locator('.prompt').evaluate((el) =>
+        [...el.childNodes].map((node) => node.matches?.('.blank') ? '⌷' : node.textContent).join(''));
+      if (prompt !== q) throw new Error(`the Ambush results test did not draw ${id}`);
+      const miss = misses.get(id);
+      await mission.getByRole('button', { name: miss?.[0] ?? a, exact: true }).click();
+      if (!await mission.locator(`.verdict-${miss ? 'bad' : 'good'}`).count()) fail(`the results fixture graded ${id} incorrectly`);
+      if (miss) expected.push(miss[1]);
+      await mission.getByRole('button', { name: index + 1 < round.length ? 'Next' : 'See results', exact: true }).click();
+    }
+    const result = tab.locator('.result-screen');
+    const chips = result.locator('.requeue-l span');
+    await result.getByText('Reset and due now', { exact: true }).waitFor();
+    const labels = await chips.allTextContents();
+    const visible = await chips.evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth + 1));
+    if (JSON.stringify(labels) !== JSON.stringify(expected) || !visible) fail(`the two tenía misses are ambiguous or clipped: ${labels.join(', ')}`);
+    else pass('Ambush results distinguish the two tenía misses without clipped text at 280×600');
+    await tab.waitForFunction((ids) => {
+      const items = JSON.parse(localStorage.getItem('mx-pwa:mx:progress'))?.items;
+      return ids.every((id) => !!items?.[id]);
+    }, [...misses.keys()], { timeout: 3000 });
+    const saved = await tab.evaluate(() => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).items);
+    if ([...misses.keys()].some((id) => saved[id]?.wrong !== 1 || saved[id]?.interval !== 0 || saved[id]?.due !== saved[id]?.last)) {
+      fail('the two Ambush misses did not save separately as due now');
+    }
+    await assertCardFits(tab, 'the two tenía misses at 280×600');
+    await context.close();
+  }
+
   /* The seeded Arena run packs several long labels onto a narrow report. */
   {
     const context = await browser.newContext({ viewport: { width: 360, height: 640 }, reducedMotion: 'reduce' });

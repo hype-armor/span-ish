@@ -260,6 +260,7 @@ function pastDeck() {
       a: answer, opts: shuffle([sentence.pret, sentence.imp]),
       audio: sentence.s.replace("___", answer),
       why: `${rationale} ${sentence.t}`,
+      ...(entry.resultsLabel && { resultsLabel: entry.resultsLabel }),
     };
   });
 

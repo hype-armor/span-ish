@@ -649,9 +649,10 @@ function Clock({ limit, paused, onExpire }) {
  * The answer on its own is often not an identity: a gender card's answer is
  * "el" or "la", and a list of those tells you nothing about which nouns you
  * missed. Where the prompt is short enough to fit on a chip, it goes in front
- * of the answer; a sentence prompt is too long, but its answer — a verb form —
- * identifies the card by itself. */
+ * of the answer. For a long prompt, use the answer unless the card has a
+ * short explicit label that distinguishes it from another question. */
 function labelFor(card) {
+  if (card.resultsLabel) return card.resultsLabel;
   const answer = card.canon || (Array.isArray(card.a) ? card.a[0] : card.a);
   const prompt = String(card.q || "").replace(/⌷/g, "___").trim();
   if (card.kind === "mc" && prompt && prompt.length <= 20) return `${prompt} → ${answer}`;
