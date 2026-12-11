@@ -9,7 +9,7 @@ window.MX = window.MX || {};
 window.MX.genderEndings = [
   { end: "-ción, -sión", g: "f", ex: "la nación, la decisión" },
   { end: "-dad, -tad, -tud", g: "f", ex: "la ciudad, la libertad, la actitud" },
-  { end: "-umbre", g: "f", ex: "la costumbre, la cumbre" },
+  { end: "-umbre", g: "f", tendency: true, ex: "la costumbre, la cumbre; but el alumbre" },
   { end: "-a (default)", g: "f", ex: "la casa, la mesa" },
   { end: "-o (default)", g: "m", ex: "el libro, el trabajo" },
   { end: "-or", g: "m", tendency: true, ex: "el color, el doctor; but la flor, la labor" },

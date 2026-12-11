@@ -6,9 +6,10 @@
    preterite.js are fifteen imperfect subjunctives — so the drill derives those
    forms from that file rather than repeating them here.
 
-   It shows up in five places: si clauses that are contrary to fact, any
-   trigger from subjunctive.js once the main verb is in the past, ojalá when
-   you are wishing rather than hoping, como si, and quisiera as a softer quiero.
+   It shows up in five places: si clauses that are contrary to fact, dependent
+   clauses that already call for the subjunctive and are viewed from a past
+   time, ojalá when you are wishing rather than hoping, como si, and quisiera
+   as a softer quiero.
 
    Forms are listed yo, tú, él/ella, nosotros, ellos. */
 
@@ -43,10 +44,10 @@ window.MX.imperfectSubjunctiveUses = [
     n: "In this hypothetical pattern, use the imperfect subjunctive after si and the conditional for the result.",
   },
   {
-    use: "a trigger, with the main verb in the past",
+    use: "a subjunctive trigger in a past context",
     ex: "Quería que vinieras.",
     t: "I wanted you to come.",
-    n: "Every phrase from the trigger table above. A past main verb drags the subjunctive back with it.",
+    n: "If the construction calls for the subjunctive and the clause is viewed from a past time, the imperfect subjunctive is common. A past main verb does not change the mood on its own: Sabía que vivías en Guadalajara still uses the indicative.",
   },
   {
     use: "ojalá, about now",

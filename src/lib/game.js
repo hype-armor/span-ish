@@ -95,7 +95,7 @@ export const MODES = {
   },
   ambush: {
     id: "ambush", name: "Emboscada", en: "Ambush",
-    note: "Tap an answer or swipe left or right across the choices.",
+    note: "You have 7 seconds per choice card, starting with the first. Tap an answer or swipe left or right across the choices. Press 1 for the left choice or 2 for the right.",
   },
   forge: {
     /* Not "La Fragua": that is the region's own name, and a mission header
@@ -446,7 +446,7 @@ export function streakStatus(game, now) {
 
 /* ---------- what is open ---------- */
 
-const STAGES_TO_ADVANCE = 2;
+export const STAGES_TO_ADVANCE = 2;
 
 export const stagesCleared = (game, regionId) =>
   Object.values((game.regions[regionId] || { stages: {} }).stages).filter((s) => s.cleared).length;
@@ -483,8 +483,8 @@ export function stageOpen(game, regionId, index) {
 /* ---------- daily quests ---------- */
 
 const QUEST_POOL = [
-  { id: "due12", track: "due", target: 12, text: "Clear 12 scheduled items" },
-  { id: "due25", track: "due", target: 25, text: "Clear 25 scheduled items" },
+  { id: "due12", track: "due", target: 12, text: "Answer 12 new or due cards correctly" },
+  { id: "due25", track: "due", target: 25, text: "Answer 25 new or due cards correctly" },
   { id: "flawless1", track: "flawless", target: 1, text: "Finish a mission without a miss" },
   { id: "boss1", track: "boss", target: 1, text: "Beat a boss" },
   { id: "combo8", track: "combo", target: 8, text: "Reach a run of 8 right in a row" },
@@ -534,8 +534,8 @@ export const BADGES = [
   { id: "first", text: "First mission", of: (s) => s.missions >= 1 },
   { id: "flawless", text: "A mission without a single miss", of: (s) => s.flawless >= 1 },
   { id: "boss", text: "First boss down", of: (s) => s.bosses >= 1 },
-  { id: "week", text: "Seven days of clearing the queue", of: (s) => s.streak >= 7 },
-  { id: "month", text: "Thirty days of clearing the queue", of: (s) => s.streak >= 30 },
+  { id: "week", text: "7-day streak", of: (s) => s.streak >= 7 },
+  { id: "month", text: "30-day streak", of: (s) => s.streak >= 30 },
   { id: "level5", text: "Level 5", of: (s) => s.level >= 5 },
   { id: "level10", text: "Level 10", of: (s) => s.level >= 10 },
   { id: "hundred", text: "A hundred items mature", of: (s) => s.mature >= 100 },

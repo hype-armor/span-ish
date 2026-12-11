@@ -12,18 +12,23 @@ export function hasSpeechSynthesis() {
 
 /* Asks the browser for a Mexican voice, then any Latin American one, then any
    Spanish at all. Silently does nothing where speech synthesis is missing. */
-export function useSpeech({ cancelOnUnmount = false } = {}) {
+export function useSpeech({ cancelOnUnmount = false, cancelWhen = false } = {}) {
   const supported = hasSpeechSynthesis();
   const ownUtterance = useRef(null);
 
+  const cancelOwned = useCallback(() => {
+    if (!latestUtterance || latestUtterance !== ownUtterance.current) return;
+    latestUtterance = null;
+    window.speechSynthesis.cancel();
+  }, []);
+
   useEffect(() => {
-    if (!cancelOnUnmount) return;
-    return () => {
-      if (!latestUtterance || latestUtterance !== ownUtterance.current) return;
-      latestUtterance = null;
-      window.speechSynthesis.cancel();
-    };
-  }, [cancelOnUnmount]);
+    if (cancelOnUnmount) return cancelOwned;
+  }, [cancelOnUnmount, cancelOwned]);
+
+  useEffect(() => {
+    if (cancelWhen) cancelOwned();
+  }, [cancelWhen, cancelOwned]);
 
   return useCallback(
     (text) => {

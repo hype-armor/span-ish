@@ -30,8 +30,8 @@ window.MX.glossary = [
   {
     term: "subjunctive",
     also: ["subjunctives"],
-    what: "The mood for things wanted, doubted, or not yet real. In practice a fixed set of phrases forces it, which is why this app teaches it as a lookup rather than as a feeling.",
-    ex: "Espero que venga — I hope he comes.",
+    what: "Spanish uses this mood in some clauses about wishes, doubts, or events that have not happened. It also uses it for reactions to facts, not just for uncertainty.",
+    ex: "Espero que venga — I hope he comes. Me alegra que estés aquí — I'm glad you're here.",
   },
   {
     term: "tense",
@@ -115,8 +115,8 @@ window.MX.glossary = [
   {
     term: "adjective",
     also: ["adjectives"],
-    what: "A describing word. In Spanish it changes to match the gender and number of what it describes.",
-    ex: "famoso, famosa, famosos, famosas.",
+    what: "A describing word. In Spanish, adjectives agree in gender and number with the nouns they describe. Some use the same form for masculine and feminine.",
+    ex: "un actor famoso / una actriz famosa; un resultado probable / una causa probable / unas causas probables.",
   },
   {
     term: "article",
@@ -135,7 +135,8 @@ window.MX.glossary = [
   },
   {
     term: "feminine",
-    what: "The gender that takes la. Nouns ending in -a, -ción, -dad and -umbre usually are.",
+    what: "Feminine nouns usually take la in the singular. Use el directly before most singular feminine nouns that begin with a stressed a sound. Agreement stays feminine. Endings like -a, -ción, -dad and -umbre often signal this gender.",
+    ex: "el agua fría (singular), las aguas frías (plural).",
   },
   {
     term: "stress",

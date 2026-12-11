@@ -41,11 +41,17 @@ function rulesDeck() {
   const suffixCards = suffixes.map((r) => {
     /* "-ance / -ence" should accept either half, with or without the hyphen. */
     const accepted = [r.es];
+    const feedbackExamples = [];
     for (const half of r.es.split(" / ")) {
-      accepted.push(half, half.replace(/^-/, ""));
+      const ending = half.replace(/^-/, "");
+      const forms = [half, ending];
+      accepted.push(...forms);
+      const word = r.feedbackWords?.[half];
+      if (word) feedbackExamples.push({ forms, word });
     }
     return {
       id: "rul:sfx:" + r.en, kind: "type", mod: "rules",
+      ...(feedbackExamples.length ? { feedbackExamples } : {}),
       q: r.en, sub: "Which Spanish ending?",
       a: accepted, canon: r.es, audio: r.ex[0][1],
       why: `${r.en} → ${r.es}. ${r.note}`,
@@ -232,6 +238,7 @@ function pastDeck() {
     return {
       id: "prets:" + v.v, kind: "type", mod: "past",
       q: v.v, sub: "Type the yo preterite",
+      diagnosticLabel: `${v.v} (preterite)`,
       a: yo, canon: yo, audio: yo,
       why: `Stem ${v.stem} — ${v.f}. ${v.n}`,
     };
@@ -252,12 +259,14 @@ function pastDeck() {
   const aspectCards = content.aspectContrasts.map((entry) => {
     const sentence = pick(entry.sents);
     const answer = entry.mood === "pret" ? sentence.pret : sentence.imp;
+    const rationale = entry.why ?? `${entry.cue} — ${entry.mood === "pret" ? "a finished event, so the preterite" : "the state around an event, so the imperfect"}.`;
     return {
       id: "asp:" + entry.id, kind: "mc", mod: "past",
-      q: sentence.s.replace("___", BLANK), sub: "Preterite or imperfect?",
+      q: sentence.s.replace("___", BLANK), sub: entry.sub ?? "Preterite or imperfect?",
       a: answer, opts: shuffle([sentence.pret, sentence.imp]),
       audio: sentence.s.replace("___", answer),
-      why: `${entry.cue} — ${entry.mood === "pret" ? "a finished event, so the preterite" : "the state around an event, so the imperfect"}. ${sentence.t}`,
+      why: `${rationale} ${sentence.t}`,
+      ...(entry.resultsLabel && { resultsLabel: entry.resultsLabel }),
     };
   });
 
@@ -310,7 +319,8 @@ function subjunctiveDeck() {
 
   const formationCards = [...content.imperfectSubjunctiveRegular, ...fromPreterite].map((v) => ({
     id: "isf:" + v.v, kind: "type", mod: "subjunctive",
-    q: v.v, sub: "Type the yo imperfect subjunctive",
+    q: v.v, sub: "Type the -ra form of the yo imperfect subjunctive",
+    diagnosticLabel: `${v.v} (imperfect subjunctive)`,
     a: v.a, canon: v.a, audio: v.a,
     why: `${v.ellos} → drop -ron → ${v.a}. The ellos preterite is the whole recipe.`,
   }));
@@ -352,7 +362,7 @@ function mexicanismosDeck() {
   /* Where Mexico and Spain agree there is nothing to drill. */
   return content.mexicanismos.filter((w) => w.mx !== w.sp).map((w) => ({
     id: "mex:" + w.mx, kind: "type", mod: "mexicanismos",
-    q: w.en, sub: "Type the Mexican word",
+    q: w.en, sub: w.sub ?? "Type the Mexican word",
     a: w.alts ? [w.mx, ...w.alts] : w.mx, canon: w.mx, audio: w.mx,
     why: `Spain says ${w.sp}. ${w.n}`,
   }));

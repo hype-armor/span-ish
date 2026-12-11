@@ -1,5 +1,5 @@
 import React, { useRef } from "../react.js";
-import { REGIONS, unlockedRegions, stagesFor, regionMastery, stagesCleared } from "../lib/game.js";
+import { REGIONS, STAGES_TO_ADVANCE, unlockedRegions, stagesFor, regionMastery, stagesCleared } from "../lib/game.js";
 import { idsForMod } from "../lib/decks.js";
 import { dueCount } from "../lib/srs.js";
 
@@ -27,15 +27,32 @@ function cellFor(index) {
 
 const RADIUS = 15.9155; // a circle with a circumference of 100, so dasharray is a percentage
 
-export function MapScreen({ game, progress, now, onRegion }) {
+export function MapScreen({ game, progress, now, focusRegion, onRegion }) {
   const open = unlockedRegions(game);
   const arenaLocked = !open.has("arena");
-  const arenaHelp = useRef(null);
+  const ordinary = REGIONS.filter((region) => !region.endless);
+  const nextIndex = ordinary.findIndex((region, index) => index > 0 && !open.has(region.id));
+  const next = ordinary[nextIndex];
+  const previous = ordinary[nextIndex - 1];
+  const hasHelp = !!next || arenaLocked;
+  const help = useRef(null);
+  const helpHeading = useRef(null);
+  const openHelp = () => {
+    const dialog = help.current;
+    dialog.showModal();
+    if (next) {
+      // The combined dialog can scroll. Read from the top before Tab reaches Close.
+      helpHeading.current.focus({ preventScroll: true });
+      dialog.scrollTop = 0;
+    }
+  };
+  const helpTitle = next ? "Unlock help" : "Unlock La Arena";
+  const helpDetails = [next && "route-unlock-hint", arenaLocked && "arena-unlock-hint"].filter(Boolean).join(" ");
 
   const cells = REGIONS.map((region, i) => ({ region, ...cellFor(i) }));
   // Use the empty cell next to La Arena without adding a row to the current map.
   const hintCell = cellFor(cells.length);
-  const rows = Math.ceil((cells.length + Number(arenaLocked)) / COLUMNS);
+  const rows = Math.ceil((cells.length + Number(hasHelp)) / COLUMNS);
 
   /* The path runs through the middle of each cell. The viewBox is the grid
      itself, stretched rather than scaled, so the line lands on the nodes at
@@ -76,8 +93,10 @@ export function MapScreen({ game, progress, now, onRegion }) {
                   data-done={done >= total}
                   data-endless={!!region.endless}
                   disabled={!unlocked}
+                  autoFocus={unlocked && region.id === focusRegion}
                   onClick={() => onRegion(region)}
-                  aria-describedby={region.id === "arena" && arenaLocked ? "arena-unlock-hint" : undefined}
+                  aria-describedby={region.id === next?.id ? "route-unlock-hint" :
+                    region.id === "arena" && arenaLocked ? "arena-unlock-hint" : undefined}
                   aria-label={
                     unlocked
                       ? `${region.name}, ${region.en}. ${percent} per cent held, ${done} of ${total} missions cleared${due ? `, ${due} due` : ""}`
@@ -110,18 +129,19 @@ export function MapScreen({ game, progress, now, onRegion }) {
               </div>
             );
           })}
-          {arenaLocked && (
+          {hasHelp && (
             <div className="map-cell" style={{ gridRow: hintCell.row + 1, gridColumn: hintCell.column + 1 }}>
-              <button
-                className="map-arena-help"
-                aria-haspopup="dialog"
-                onClick={() => arenaHelp.current.showModal()}
-              >
-                Arena help
+              <button className="map-unlock-help" aria-haspopup="dialog" onClick={openHelp}>
+                {next ? "Unlock help" : "Arena help"}
               </button>
-              <dialog ref={arenaHelp} className="map-arena-dialog" aria-labelledby="arena-help-title" aria-describedby="arena-unlock-hint">
-                <h2 id="arena-help-title">Unlock La Arena</h2>
-                <p id="arena-unlock-hint">Clear 2 missions in each of any 4 regions.</p>
+              <dialog ref={help} className="map-unlock-dialog" aria-labelledby="map-unlock-title" aria-describedby={helpDetails}>
+                <h2 id="map-unlock-title" ref={helpHeading} tabIndex={next ? -1 : undefined}>{helpTitle}</h2>
+                {next && (
+                  <p id="route-unlock-hint">To unlock {next.name}, clear {STAGES_TO_ADVANCE} missions in {previous.name}.</p>
+                )}
+                {arenaLocked && (
+                  <p>{next && <strong>La Arena: </strong>}<span id="arena-unlock-hint">Clear {STAGES_TO_ADVANCE} missions in each of any 4 regions.</span></p>
+                )}
                 <form method="dialog">
                   <button className="btn ghost" autoFocus>Close</button>
                 </form>

@@ -17,7 +17,10 @@ window.MX.mexicanismos = [
   { mx: "boleto", sp: "billete", en: "bus ticket", n: "In Mexico, use boleto for a bus ticket. Billete there commonly means a banknote." },
   { mx: "popote", sp: "pajita", en: "drinking straw", n: "From Nahuatl popotl." },
   { mx: "chamba", sp: "curro", en: "job, work", n: "Chambear is the verb. Informal but everywhere." },
-  { mx: "checar", sp: "comprobar", en: "to check", n: "From English 'check'. Checa esto." },
+  {
+    mx: "checar", sp: "comprobar", en: "to check",
+    sub: "Type the two-syllable Mexican verb borrowed from English ‘check’.", n: "From English 'check'. Checa esto."
+  },
   { mx: "lentes", sp: "gafas", en: "glasses", n: "Gafas marks you as having learned in Spain." },
   { mx: "pluma", sp: "bolígrafo", en: "pen", n: "Literally 'feather'." },
   { mx: "banqueta", sp: "acera", en: "sidewalk", n: "Elsewhere banqueta means a stool." },

@@ -30,7 +30,7 @@ window.MX.preteriteStems = [
   },
   {
     v: "poder", stem: "pud-", f: "pude, pudiste, pudo, pudimos, pudieron",
-    n: "No pude means didn't manage to, not merely couldn't."
+    n: "No pude can mean “I couldn't” or “I didn't manage to,” depending on the context."
   },
   {
     v: "poner", stem: "pus-", f: "puse, pusiste, puso, pusimos, pusieron",
@@ -42,7 +42,7 @@ window.MX.preteriteStems = [
   },
   {
     v: "querer", stem: "quis-", f: "quise, quisiste, quiso, quisimos, quisieron",
-    n: "Negated it means refused: no quiso venir."
+    n: "Context decides: no quiso venir can mean “he refused to come.” No quisimos que nadie se enterara means “we didn’t want anyone to find out.”"
   },
   {
     v: "venir", stem: "vin-", f: "vine, viniste, vino, vinimos, vinieron",

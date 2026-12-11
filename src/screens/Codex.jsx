@@ -3,6 +3,20 @@ import { Scroll } from "../components/Scroll.jsx";
 import { entriesFor } from "../codex/entries.jsx";
 import { hasSpeechSynthesis, useSpeech } from "../lib/speech.js";
 
+function ChapterBody({ Body }) {
+  // The keyed chapter owns its audio. Unmounting it stops only its active speech.
+  const speak = useSpeech({ cancelOnUnmount: true });
+  const audioAvailable = hasSpeechSynthesis();
+  return (
+    <>
+      {!audioAvailable && <p className="lede">Audio playback is unavailable in this browser.</p>}
+      <div className="codex-body">
+        <Body speak={audioAvailable ? speak : null} />
+      </div>
+    </>
+  );
+}
+
 /* The reference material for one region, one entry at a time.
  *
  * This is the half of the app that is read rather than answered, and keeping
@@ -11,9 +25,9 @@ import { hasSpeechSynthesis, useSpeech } from "../lib/speech.js";
  * never actually studied. Here it is a place, and the missions are next door.
  */
 export function CodexScreen({ region, onExit }) {
-  const speak = useSpeech({ cancelOnUnmount: true });
   const entries = entriesFor(region.id);
   const [at, setAt] = useState(0);
+  const [chapterStatus, setChapterStatus] = useState("");
   const entry = entries[at];
   const rail = useRef(null);
   const titleBox = useRef(null);
@@ -53,13 +67,14 @@ export function CodexScreen({ region, onExit }) {
   }, [at]);
 
   if (!entry) return null;
-  const Body = entry.Body;
-  const audioAvailable = hasSpeechSynthesis();
   const step = (delta, button) => {
     const next = Math.max(0, Math.min(entries.length - 1, at + delta));
     if (next === at) return;
-    // When the focused button becomes disabled, focus the new chapter title.
-    focusChapter.current = button === document.activeElement && (next === 0 || next === entries.length - 1);
+    // When the focused button becomes disabled, its replacement focus announces the title.
+    const hasFocus = button === document.activeElement;
+    focusChapter.current = hasFocus && (next === 0 || next === entries.length - 1);
+    const nextTitle = entries[next].title;
+    setChapterStatus(hasFocus && !focusChapter.current && nextTitle !== entry.title ? nextTitle : "");
     setAt(next);
   };
 
@@ -82,10 +97,7 @@ export function CodexScreen({ region, onExit }) {
 
       <div className="screen-body">
         <Scroll label={entry.title} key={entry.id}>
-          {!audioAvailable && <p className="lede">Audio playback is unavailable in this browser.</p>}
-          <div className="codex-body">
-            <Body speak={audioAvailable ? speak : null} />
-          </div>
+          <ChapterBody Body={entry.Body} />
         </Scroll>
       </div>
 
@@ -100,7 +112,10 @@ export function CodexScreen({ region, onExit }) {
                 key={e.id}
                 className="rail-chip"
                 data-on={i === at}
-                onClick={() => setAt(i)}
+                onClick={() => {
+                  setChapterStatus("");
+                  setAt(i);
+                }}
                 aria-current={i === at ? "true" : undefined}
                 title={e.title}
               >
@@ -108,6 +123,7 @@ export function CodexScreen({ region, onExit }) {
               </button>
             ))}
           </nav>
+          <div className="codex-chapter-status" role="status" aria-live="polite" aria-atomic="true">{chapterStatus}</div>
           <footer className="screen-foot">
             <button className="btn ghost" onClick={(e) => step(-1, e.currentTarget)} disabled={at === 0}>‹ Back</button>
             <span className="entry-of">{at + 1} of {entries.length}</span>

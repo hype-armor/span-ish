@@ -102,6 +102,28 @@ const UNLOCKED = JSON.stringify({
   },
 });
 
+function luminance(color) {
+  const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
+  if (!rgb) throw new Error(`expected an opaque sRGB color, got ${color}`);
+  const [r, g, b] = rgb.slice(1).map((value) => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(color, background) {
+  const a = luminance(color), b = luminance(background);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+function onSolidBackground(el) {
+  for (let layer = el; layer; layer = layer.parentElement) {
+    const { backgroundColor, backgroundImage } = getComputedStyle(layer);
+    if (backgroundImage !== 'none') throw new Error('the text has a non-solid background');
+    if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
+  }
+  throw new Error('the text has no opaque backing color');
+}
+
 /* Rule one, everywhere: the frame does not move. The strip and the dock are
    fixed furniture, and a page that scrolls would carry them off. */
 async function assertPageFixed(page, where) {
@@ -317,6 +339,52 @@ async function assertScrolls(page, where) {
       pass(`all map labels clear the dock and region buttons at ${width}×${height}`);
     }
   }
+  /* The map explains the next ordinary gate and updates it when a region opens. */
+  for (const count of [1, 2]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    save.game.regions = { rules: cleared(count) };
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.locator('.map-screen').waitFor();
+    const help = tab.getByRole('button', { name: 'Unlock help', exact: true });
+    const dialog = tab.getByRole('dialog', { name: 'Unlock help', exact: true });
+    const previous = count === 1 ? 'Los Cimientos' : 'La Fragua';
+    const next = count === 1 ? 'La Fragua' : 'El Oído';
+    const firstLocked = tab.getByRole('button', { name: `${next} is locked`, exact: true });
+    const rule = `To unlock ${next}, clear 2 missions in ${previous}.`;
+    const hint = tab.getByText(rule, { exact: true });
+    if (!await help.count() || !await firstLocked.isDisabled() ||
+        await firstLocked.getAttribute('aria-describedby') !== 'route-unlock-hint' || await hint.count() !== 1) {
+      fail(`Ruta does not explain how to unlock ${next}`);
+      await context.close();
+      continue;
+    }
+    if (count === 1) await help.tap();
+    else {
+      const forge = tab.getByRole('button', { name: /^La Fragua,/ });
+      if (!await forge.isEnabled() || await forge.getAttribute('aria-describedby') ||
+          await tab.getByText('To unlock La Fragua, clear 2 missions in Los Cimientos.', { exact: true }).count()) {
+        fail('Ruta still describes La Fragua as locked after two clearances');
+      }
+      await forge.focus();
+      await tab.keyboard.press('Tab');
+      if (!await help.evaluate((el) => el === document.activeElement)) fail('the unlock help is not next in the map Tab order');
+      await tab.keyboard.press('Enter');
+    }
+    await dialog.waitFor();
+    if (!await hint.isVisible() || !await dialog.getByText('Clear 2 missions in each of any 4 regions.', { exact: true }).isVisible()) {
+      fail('ordinary and Arena unlock requirements are not separate in Unlock help');
+    } else pass(`Ruta shows the ${next} requirement after ${count} Los Cimientos clearance(s)`);
+    await tab.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (count === 2 && !await help.evaluate((el) => el === document.activeElement)) fail('dismissing unlock help does not return focus');
+    await assertPageFixed(tab, 'the route unlock requirement');
+    await context.close();
+  }
+
   /* The last map row explains the Arena gate without opening it early. */
   for (const clearedInVerbs of [1, 2]) {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true });
@@ -327,10 +395,10 @@ async function assertScrolls(page, where) {
     const tab = await context.newPage();
     await tab.goto(base + '/index.html');
     await tab.locator('.map-screen').waitFor();
-    const help = tab.getByRole('button', { name: 'Arena help', exact: true });
+    const help = tab.getByRole('button', { name: 'Unlock help', exact: true });
     if (clearedInVerbs === 1) {
       const arena = tab.getByRole('button', { name: 'La Arena is locked', exact: true });
-      const dialog = tab.getByRole('dialog', { name: 'Unlock La Arena', exact: true });
+      const dialog = tab.getByRole('dialog', { name: 'Unlock help', exact: true });
       const hint = tab.getByText('Clear 2 missions in each of any 4 regions.', { exact: true });
       if (!await arena.isDisabled() || !await help.isVisible() ||
           await arena.getAttribute('aria-describedby') !== await hint.getAttribute('id')) fail('the locked Arena does not expose its map requirement');
@@ -356,13 +424,22 @@ async function assertScrolls(page, where) {
           await tab.keyboard.press('Enter');
         }
         await dialog.waitFor();
+        const readsFromStart = await dialog.evaluate((el) => {
+          const heading = el.querySelector('h2');
+          const rule = el.querySelector('#route-unlock-hint');
+          const frame = el.getBoundingClientRect();
+          const start = rule.getBoundingClientRect().top;
+          return document.activeElement === heading && el.scrollTop === 0 && start >= frame.top && start < frame.bottom;
+        });
+        if (!readsFromStart) fail('Unlock help does not open at the start of the ordinary rule');
+        await tab.keyboard.press('Tab');
         const close = dialog.getByRole('button', { name: 'Close', exact: true });
         const ruleFits = await hint.evaluate((el) => {
           const text = el.getBoundingClientRect();
           const box = el.closest('dialog').getBoundingClientRect();
           return text.top >= box.top && text.bottom <= box.bottom && text.left >= box.left && text.right <= box.right;
         });
-        if (!ruleFits || !await close.evaluate((el) => el === document.activeElement)) fail('Arena help clips the rule or does not focus Close');
+        if (!ruleFits || !await close.evaluate((el) => el === document.activeElement)) fail('Tab in Unlock help does not reach Close or reveal the Arena rule');
         if (scale === 100) await close.tap();
         else await tab.keyboard.press('Escape');
         await dialog.waitFor({ state: 'hidden' });
@@ -371,7 +448,9 @@ async function assertScrolls(page, where) {
       }
       await assertPageFixed(tab, 'the map with the Arena requirement');
     } else {
-      if (await help.count()) fail('the open Arena still shows its unlock requirement');
+      if (await help.count() !== 1 || await tab.locator('#arena-unlock-hint').count()) {
+        fail('the open Arena still shows its unlock requirement or blocks ordinary unlock help');
+      }
       await tab.getByRole('button', { name: /^La Arena,/ }).tap();
       await tab.getByRole('heading', { name: 'La Arena', exact: true }).waitFor();
       pass('the Arena opens after a fourth region meets the requirement');
@@ -392,7 +471,7 @@ async function assertScrolls(page, where) {
   else pass('clicking a locked region label stays on the map');
   for (const target of ['name', 'icon', 'Enter']) {
     if (target === 'Enter') {
-      const help = page.getByRole('button', { name: 'Arena help', exact: true });
+      const help = page.getByRole('button', { name: 'Unlock help', exact: true });
       const route = page.getByRole('button', { name: 'Ruta — The road', exact: true });
       const focused = (locator) => locator.evaluate((el) => el === document.activeElement);
       await firstNode.focus();
@@ -403,8 +482,8 @@ async function assertScrolls(page, where) {
       await page.keyboard.press('Shift+Tab');
       const reverseHelp = await focused(help);
       await page.keyboard.press('Shift+Tab');
-      if (!forwardHelp || !dockFocused || !reverseHelp || !await focused(firstNode)) fail('the map tab order does not skip locked regions and include Arena help');
-      else pass('Tab moves between the open region, Arena help, and the dock in both directions');
+      if (!forwardHelp || !dockFocused || !reverseHelp || !await focused(firstNode)) fail('the map tab order does not skip locked regions and include Unlock help');
+      else pass('Tab moves between the open region, Unlock help, and the dock in both directions');
       await page.keyboard.press('Enter');
     } else await clickMapPart(firstNode.locator(target === 'name' ? '.node-label' : '.node-disc'));
     if (!await page.locator('.region-screen').getByRole('heading', { name: 'Los Cimientos', exact: true }).count()) fail(`Los Cimientos does not open through its ${target}`);
@@ -414,6 +493,49 @@ async function assertScrolls(page, where) {
     }
   }
   await page.setViewportSize({ width: 1000, height: 1200 });
+
+  /* Returning from a later region restores its place in the map Tab order. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const active = (locator) => locator.evaluate((el) => el === document.activeElement);
+    const forge = tab.getByRole('button', { name: /^La Fragua,/ });
+    const ear = tab.getByRole('button', { name: /^El Oído,/ });
+    const forgeHeading = tab.getByRole('heading', { name: 'La Fragua', exact: true });
+    const back = tab.getByRole('button', { name: 'Back to the map', exact: true });
+    await forge.focus();
+    await tab.keyboard.press('Enter');
+    await forgeHeading.waitFor();
+    await back.press('Enter');
+    await forge.waitFor();
+    if (!await active(forge)) fail('Back to the map does not restore focus to La Fragua');
+    else pass('Back to the map restores focus to the region just left');
+    await tab.keyboard.press('Tab');
+    if (!await active(ear)) fail('Tab after map return does not continue to the next region');
+    await tab.keyboard.press('Shift+Tab');
+    if (!await active(forge)) fail('Shift+Tab does not return to La Fragua');
+    await forge.press('Enter');
+    await forgeHeading.waitFor();
+    await back.press('Enter');
+    await forge.waitFor();
+    if (await active(forge)) {
+      await tab.keyboard.press('Enter');
+      await forgeHeading.waitFor();
+      pass('Enter immediately after map return opens the same region again');
+    } else fail('the restored map node cannot open the region immediately');
+    const today = tab.getByRole('button', { name: 'Hoy — Today', exact: true });
+    const route = tab.getByRole('button', { name: 'Ruta — The road', exact: true });
+    await today.press('Enter');
+    await route.press('Enter');
+    await forge.waitFor();
+    if (!await active(route)) fail('a normal Ruta dock visit steals focus from the dock');
+    else pass('normal Ruta dock visits keep focus on the dock');
+    await assertPageFixed(tab, 'Ruta after returning from a region at 280×600');
+    await context.close();
+  }
 
   /* A two-chapter Codex reaches a boundary in one step. Do not take focus
      when a footer control activates without holding it. */
@@ -487,7 +609,7 @@ async function assertScrolls(page, where) {
   /* Lab toggle state must be available to keyboard and assistive technology. */
   await page.click('.dock-btn[aria-label^="Lab"]');
   await page.waitForSelector('.lab-screen .switch');
-  for (const label of ['Motion', 'Game sounds', 'Haptics', 'Dark']) {
+  for (const label of ['Motion', 'Game sounds', 'Haptics']) {
     const toggle = page.getByRole('button', { name: label, exact: true });
     const before = await toggle.getAttribute('aria-pressed');
     if (!['true', 'false'].includes(before)) { fail(`${label} does not expose its toggle state`); continue; }
@@ -500,6 +622,62 @@ async function assertScrolls(page, where) {
     if (await toggle.getAttribute('aria-pressed') !== before) fail(`${label} did not restore its state with Enter`);
   }
   await page.click('.dock-btn[aria-label^="Ruta"]');
+
+  /* Lab reports missing vibration without changing the saved preference. */
+  for (const api of ['missing', 'non-callable', 'callable']) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    await context.addInitScript(({ save, api }) => {
+      if (!localStorage.getItem('mx-pwa:mx:progress')) localStorage.setItem('mx-pwa:mx:progress', save);
+      window.vibrationRequests = [];
+      Object.defineProperty(navigator, 'vibrate', { value: api === 'callable' ? (pattern) => {
+        window.vibrationRequests.push(pattern);
+        return false;
+      } : api === 'non-callable' ? true : undefined });
+    }, { save: UNLOCKED, api });
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    const lab = tab.locator('.dock-btn[aria-label^="Lab"]');
+    const haptics = tab.getByRole('button', { name: 'Haptics', exact: true });
+    const notice = tab.getByText('Vibration feedback is unavailable in this browser.', { exact: false });
+    const unavailable = api !== 'callable';
+    await lab.click();
+    await haptics.waitFor();
+    if (unavailable) {
+      if (!await notice.count() || await haptics.getAttribute('aria-describedby') !== await notice.getAttribute('id')) {
+        fail(`Lab does not describe unavailable vibration with a ${api} API`);
+      } else {
+        await notice.scrollIntoViewIfNeeded();
+        if (!await notice.isVisible()) fail(`the ${api} vibration notice is not visible`);
+        else pass(`Lab describes unavailable vibration with a ${api} API`);
+      }
+    } else if (await notice.count() || await haptics.getAttribute('aria-describedby')) {
+      fail('Lab reports vibration unavailable with a callable API');
+    }
+    for (const enabled of [true, false]) {
+      const beforeToggle = await tab.evaluate(() => window.vibrationRequests.length);
+      if (await haptics.getAttribute('aria-pressed') !== String(enabled)) await haptics.press('Space');
+      if (await tab.evaluate(() => window.vibrationRequests.length) !== beforeToggle) fail('changing Haptics probes the vibration API');
+      await tab.waitForFunction((expected) => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).game.settings.haptics === expected, enabled);
+      await tab.reload();
+      await lab.click();
+      if (await haptics.getAttribute('aria-pressed') !== String(enabled)) fail(`the ${api} API changes the saved Haptics preference on reload`);
+      const before = await tab.evaluate(() => window.vibrationRequests.length);
+      if (before !== 0) fail('opening Lab probes the vibration API');
+      await tab.click('.dock-btn[aria-label^="Ruta"]');
+      await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+      await tab.click('.stage-btn[data-mode="ear"]');
+      await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+      const requests = await tab.evaluate((count) => window.vibrationRequests.slice(count), before);
+      if (!await tab.locator('.verdict-bad').isVisible() || JSON.stringify(requests) !== (enabled && !unavailable ? '[[16,40,16]]' : '[]')) {
+        fail(`Haptics ${enabled ? 'on' : 'off'} with a ${api} API does not preserve feedback behavior`);
+      } else pass(`Haptics ${enabled ? 'on' : 'off'} with a ${api} API preserves feedback behavior`);
+      await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+      await lab.click();
+    }
+    await assertPageFixed(tab, `the Lab with a ${api} vibration API at 280×600`);
+    await context.close();
+  }
 
   /* the rule the layout is built on, on every screen and every size */
   for (const size of SIZES) {
@@ -543,6 +721,13 @@ async function assertScrolls(page, where) {
     await page.setViewportSize({ width: 390, height: 844 });
     const heading = page.locator('.codex .screen-title h2');
     const focused = (locator) => locator.evaluate((el) => document.activeElement === el);
+    const status = page.locator('.codex').getByRole('status');
+    const readStatus = async () => await status.count() ? await status.textContent() : null;
+    const mountedStatus = await status.elementHandles();
+    if (mountedStatus.length !== 1 || await readStatus() !== '' ||
+        await status.getAttribute('aria-live') !== 'polite' || await status.getAttribute('aria-atomic') !== 'true') {
+      fail('the Codex does not start with an empty, mounted polite status');
+    }
     for (const [name, delta] of [['Next ›', 1], ['‹ Back', -1]]) {
       const footer = page.locator('.codex .screen-foot');
       const button = footer.getByRole('button', { name, exact: true });
@@ -559,8 +744,13 @@ async function assertScrolls(page, where) {
         if (i === end) {
           if (!await button.isDisabled() || !await focused(heading)) fail(`Codex ${name} does not focus the new chapter title at the boundary`);
           else pass(`Codex ${name} focuses the new chapter title at the boundary`);
+          if (await readStatus() !== '') fail(`Codex ${name} does not leave an empty status at the boundary`);
           break;
         }
+        if (await readStatus() !== title || !mountedStatus[0] ||
+            !await status.evaluate((el, initial) => el === initial, mountedStatus[0])) {
+          fail(`Codex ${name} does not expose chapter ${i + 1} in the same polite status`);
+        } else pass(`Codex ${name} exposes chapter ${i + 1} in its polite status`);
         if (!await focused(button)) {
           fail(`Codex ${name} loses focus before the boundary`);
           break;
@@ -568,10 +758,17 @@ async function assertScrolls(page, where) {
       }
     }
     const lastChip = page.locator('.rail-chip').last();
+    const next = page.locator('.codex .screen-foot').getByRole('button', { name: 'Next ›', exact: true });
+    await next.press('Enter');
+    await lastChip.focus();
+    await next.dispatchEvent('click');
+    if (await readStatus() !== '' || !await focused(lastChip)) fail('unfocused footer navigation retains a stale status or moves focus');
+    await next.press('Enter');
     await lastChip.focus();
     await page.keyboard.press('Enter');
     if (!await focused(lastChip) || await lastChip.getAttribute('aria-current') !== 'true') fail('direct Codex navigation moves focus off the chapter chip');
     else pass('direct Codex navigation keeps focus on the chapter chip');
+    if (await readStatus() !== '') fail('direct Codex navigation retains a stale footer status');
     await page.setViewportSize({ width: 1000, height: 1200 });
   }
   await page.getByRole('button', { name: 'Subjunctive recipe', exact: true }).click();
@@ -628,6 +825,92 @@ async function assertScrolls(page, where) {
     } else pass(`Today exposes First mission as ${status}`);
     await tab.getByRole('button', { name: 'Ruta — The road', exact: true }).click();
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+  }
+
+  /* Keyboard entry starts at the question without focusing its editable answer. */
+  {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const active = (locator) => locator.evaluate((el) => el === document.activeElement);
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: /^Los Cimientos,/ }).tap();
+    const stage = tab.getByRole('button', { name: /^Reconocimiento/ });
+    const size = Number(await stage.locator('.stage-size').textContent());
+    const draw = () => tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        const [first, second] = buildRound(poolFor('rules', 'plain'), size, {}, Date.now());
+        if (first?.kind === 'type' && /\bending\b/.test(first.sub) && second?.kind === 'type') {
+          Math.random = rng(seed);
+          return;
+        }
+      }
+      throw new Error('cannot draw two typed Recon cards with a first-card ending glossary link');
+    }, size);
+    await draw();
+    await stage.focus();
+    await tab.keyboard.press('Enter');
+    const mission = tab.locator('.mission');
+    const prompt = mission.locator('.prompt');
+    const input = mission.getByRole('textbox', { name: 'Your answer', exact: true });
+    const glossary = mission.getByRole('button', { name: 'ending', exact: true });
+    await prompt.waitFor();
+    if (!await active(prompt)) fail('keyboard entry to Recon does not focus the first question');
+    await tab.keyboard.press('Tab');
+    if (!await active(glossary)) fail('Tab from the first question does not reach its glossary');
+    await tab.keyboard.press('Tab');
+    if (!await active(input)) fail('Tab from the first glossary does not reach the answer');
+    await input.fill('respuesta');
+    await input.press('Enter');
+    await mission.getByRole('button', { name: 'Next', exact: true }).focus();
+    await tab.keyboard.press('Enter');
+    if (!await active(input) || await prompt.getAttribute('tabindex') !== null) {
+      fail('Next in Recon does not preserve second-card focus behavior');
+    }
+    else pass('keyboard Recon entry and Next put focus on the question and second answer, respectively');
+    await mission.getByRole('button', { name: 'Leave this mission', exact: true }).tap();
+    await draw();
+    await stage.tap();
+    await prompt.waitFor();
+    if (await active(prompt) || await active(input)) fail('touch-only Recon entry moves focus to the question or answer');
+    else pass('touch-only Recon entry does not focus the question or answer');
+
+    await mission.getByRole('button', { name: 'Leave this mission', exact: true }).tap();
+    await tab.getByRole('button', { name: 'Back to the map', exact: true }).tap();
+    await tab.getByRole('button', { name: /^El Oído,/ }).tap();
+    const earSize = Number(await stage.locator('.stage-size').textContent());
+    await tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      window.reconSpeech = 0;
+      speechSynthesis.speak = () => { window.reconSpeech++; };
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        if (buildRound(poolFor('sound', 'plain'), size, {}, Date.now())[0]?.listen) {
+          Math.random = rng(seed);
+          return;
+        }
+      }
+      throw new Error('cannot draw listening Recon');
+    }, earSize);
+    await stage.focus();
+    await tab.keyboard.press('Space');
+    const instruction = await mission.locator('.prompt-sub').textContent();
+    const listeningQuestion = mission.getByRole('group', { name: instruction, exact: true });
+    if (!instruction || await listeningQuestion.count() !== 1 || !await active(listeningQuestion)) {
+      fail('keyboard entry to listening Recon does not focus a named question');
+    }
+    await tab.keyboard.press('Tab');
+    if (!await active(mission.getByRole('button', { name: 'Play dictation', exact: true })) ||
+        await tab.evaluate(() => window.reconSpeech) !== 0) fail('listening Recon does not reach Play silently');
+    else pass('keyboard entry to listening Recon reaches Play without autoplay');
+    await context.close();
   }
 
   /* play a mission to the end: answer, advance, repeat */
@@ -693,8 +976,10 @@ async function assertScrolls(page, where) {
   if (await assertCardFits(page, "the results screen")) pass("the results screen fits");
 
   /* clearing a mission has to open the next one */
-  await page.click('.mission-foot button:has-text("Back to")');
+  await page.getByRole('button', { name: 'Back to Los Cimientos', exact: true }).press('Enter');
   await page.waitForSelector(".region-screen", { timeout: 5000 });
+  if (!await recon.evaluate((el) => el === document.activeElement)) fail('the results footer did not focus the finished mission');
+  else pass('the results footer focuses the finished mission');
   await checkFirstMissionBadge(page, true);
   const openNow = await page.$$eval(".stage-btn", (els) => els.filter((e) => !e.disabled).length);
   if (openNow < 2) fail("clearing the first mission did not open the second");
@@ -754,6 +1039,46 @@ async function assertScrolls(page, where) {
     } else pass(`navigation refreshes Today and HUD due state for ${target}`);
     if (await tab.evaluate(() => window.progressWrites) !== 0) fail('viewing the refreshed due count writes progress');
     else pass('refreshing the due count does not write progress');
+    await context.close();
+  }
+
+  /* The level bar exposes mastery earned within this level, not lifetime points or XP. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
+    await noWebfont(context);
+    const words = ['carro', 'computadora', 'celular', 'camión', 'alberca', 'jugo', 'platicar'];
+    for (const [cards, level, current, target] of [[0, 1, 0, 12], [1, 1, 2, 12], [6, 2, 0, 36], [7, 2, 2, 36]]) {
+      const save = JSON.parse(UNLOCKED);
+      Object.assign(save.game.today, { key: '2026-12-08', due: 3, xp: 100 });
+      for (const word of words.slice(0, cards)) {
+        save.items[`mex:${word}`] = { right: 1, wrong: 0, streak: 1, ease: 2.4, interval: 3, due: 1, last: 1, lapses: 0 };
+      }
+      const tab = await context.newPage();
+      await tab.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+      await tab.clock.setFixedTime(Date.parse('2026-12-08T12:00:00Z'));
+      await tab.goto(base + '/index.html');
+      const cdp = await context.newCDPSession(tab);
+      const { root } = await cdp.send('DOM.getDocument');
+      for (const [selector, name, now, max, text] of [
+        ['.hud-lv-bar', `Level ${level}: mastery points toward level ${level + 1}`, current, target, `${current} of ${target} mastery points`],
+        ['.hud-goal', 'Daily goal: correct answers on new or due cards', 3, 15, '3 of 15'],
+      ]) {
+        const bar = tab.locator(selector);
+        await bar.waitFor();
+        const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector });
+        const { nodes } = await cdp.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+        const progress = nodes.find((node) => !node.ignored && node.role?.value === 'progressbar');
+        const bounds = Object.fromEntries((progress?.properties ?? []).map(({ name, value }) => [name, value.value]));
+        const fill = parseFloat(await bar.locator('i').evaluate((el) => el.style.width));
+        // Chromium's AX tree includes the numeric progress range, but not aria-valuetext here.
+        if (progress?.name?.value !== name || progress?.value?.value !== now || bounds.valuemin !== 0 || bounds.valuemax !== max ||
+            await bar.getAttribute('aria-valuetext') !== text || !Number.isFinite(fill) || Math.abs(fill - 100 * now / max) > 0.0001 ||
+            await bar.evaluate((el) => el.tabIndex >= 0)) {
+          fail(`${name} does not expose ${text} with the same fill and unchanged Tab order`);
+        } else pass(`${name} exposes ${text} without adding a Tab stop`);
+      }
+      await tab.close();
+    }
     await context.close();
   }
 
@@ -845,9 +1170,9 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* The HUD exposes the same capped daily-goal progress as it displays. */
-  for (const count of [-1, 0, 5, 15, 16]) {
-    const context = await browser.newContext({ timezoneId: 'UTC' });
+  /* The HUD displays readable goal progress and exposes the same capped value. */
+  for (const count of [-1, 0, 7, 15, 16]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, timezoneId: 'UTC' });
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.game.today = { ...save.game.today, key: '2026-12-08', due: count, goalMet: count >= 15 };
@@ -864,6 +1189,17 @@ async function assertScrolls(page, where) {
         await goal.locator('.hud-goal-n').textContent() !== `${expected}/15`) {
       fail(`the HUD daily-goal display and accessible value disagree at ${count} answers`);
     } else pass(`the HUD describes the displayed daily goal at ${count} answers`);
+    if (count === 7 || count === 15) {
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        const ratio = contrast(...await goal.locator('.hud-goal-n').evaluate(onSolidBackground));
+        const result = `the HUD daily goal at ${count}/15 has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+      await assertPageFixed(tab, `Ruta with daily goal at ${count}/15 at 280×600`);
+    }
     await context.close();
   }
 
@@ -1459,6 +1795,22 @@ async function assertScrolls(page, where) {
         await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
       }
     }
+    await tab.getByRole('button', { name: 'Back to the region', exact: true }).press('Enter');
+    const recon = tab.locator('.stage-btn[data-mode="plain"]');
+    const signature = tab.locator('.stage-btn').nth(1);
+    const returnedToRecon = await recon.evaluate((el) => {
+      const button = el.getBoundingClientRect();
+      const scroll = el.closest('.scroll-box').getBoundingClientRect();
+      return el === document.activeElement && button.top >= scroll.top - 1 && button.bottom <= scroll.bottom + 1;
+    });
+    await tab.keyboard.press('Tab');
+    if (!returnedToRecon || !await signature.evaluate((el) => el === document.activeElement)) {
+      fail('the results header did not restore visible mission focus and forward Tab order at 280×600');
+    } else pass('the results header focuses the finished mission before the next stage at 280×600');
+    await recon.press('Enter');
+    await tab.getByRole('button', { name: 'Leave this mission', exact: true }).press('Enter');
+    if (await recon.evaluate((el) => el === document.activeElement)) fail('leaving an active mission unexpectedly restores results focus');
+    else pass('leaving an active mission does not use results focus');
     await context.close();
   }
 
@@ -1504,6 +1856,64 @@ async function assertScrolls(page, where) {
     await tab.getByRole('button', { name: 'Run it again', exact: true }).click();
     if (await prompt.textContent() !== 'car') fail('a due card cannot be drawn again in the same session with the fixed roll');
     else pass('the missed card can return immediately in a new round');
+    await context.close();
+  }
+
+  /* Two Ambush misses with the same answer still identify both questions. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.clock.setFixedTime(new Date(2026, 11, 2, 12));
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: /^El Pasado,/ }).click();
+    const stage = tab.locator('.stage-btn[data-mode="ambush"]');
+    const size = Number(await stage.locator('.stage-size').textContent());
+    const round = await tab.evaluate(async (size) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const { buildRound } = await import('./src/lib/srs.js');
+      const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+      for (let seed = 1; seed <= 2000; seed++) {
+        Math.random = rng(seed);
+        const cards = buildRound(poolFor('past', 'ambush'), size, {}, Date.now());
+        if (['asp:cuando-nino', 'asp:la-edad'].every((id) => cards.some((card) => card.id === id))) {
+          Math.random = rng(seed);
+          return cards.map(({ id, q, a }) => ({ id, q, a }));
+        }
+      }
+      throw new Error('cannot draw both tenía cards in one Ambush');
+    }, size);
+    const misses = new Map([['asp:cuando-nino', ['tuve', 'tenía miedo']], ['asp:la-edad', ['tuvo', 'tenía 20 años']]]);
+    await stage.click();
+    const mission = tab.locator('.mission.mode-ambush');
+    const expected = [];
+    for (const [index, { id, q, a }] of round.entries()) {
+      const prompt = await mission.locator('.prompt').evaluate((el) =>
+        [...el.childNodes].map((node) => node.matches?.('.blank') ? '⌷' : node.textContent).join(''));
+      if (prompt !== q) throw new Error(`the Ambush results test did not draw ${id}`);
+      const miss = misses.get(id);
+      await mission.getByRole('button', { name: miss?.[0] ?? a, exact: true }).click();
+      if (!await mission.locator(`.verdict-${miss ? 'bad' : 'good'}`).count()) fail(`the results fixture graded ${id} incorrectly`);
+      if (miss) expected.push(miss[1]);
+      await mission.getByRole('button', { name: index + 1 < round.length ? 'Next' : 'See results', exact: true }).click();
+    }
+    const result = tab.locator('.result-screen');
+    const chips = result.locator('.requeue-l span');
+    await result.getByText('Reset and due now', { exact: true }).waitFor();
+    const labels = await chips.allTextContents();
+    const visible = await chips.evaluateAll((els) => els.every((el) => el.scrollWidth <= el.clientWidth + 1));
+    if (JSON.stringify(labels) !== JSON.stringify(expected) || !visible) fail(`the two tenía misses are ambiguous or clipped: ${labels.join(', ')}`);
+    else pass('Ambush results distinguish the two tenía misses without clipped text at 280×600');
+    await tab.waitForFunction((ids) => {
+      const items = JSON.parse(localStorage.getItem('mx-pwa:mx:progress'))?.items;
+      return ids.every((id) => !!items?.[id]);
+    }, [...misses.keys()], { timeout: 3000 });
+    const saved = await tab.evaluate(() => JSON.parse(localStorage.getItem('mx-pwa:mx:progress')).items);
+    if ([...misses.keys()].some((id) => saved[id]?.wrong !== 1 || saved[id]?.interval !== 0 || saved[id]?.due !== saved[id]?.last)) {
+      fail('the two Ambush misses did not save separately as due now');
+    }
+    await assertCardFits(tab, 'the two tenía misses at 280×600');
     await context.close();
   }
 
@@ -1721,8 +2131,9 @@ async function assertScrolls(page, where) {
       pass('the enlarged glossary example is reachable by keyboard');
       const reset = await body.evaluate((el) => { el.scrollTop = 0; return el.scrollTop === 0; });
       if (!reset) fail('the wheel check inherited the keyboard scroll position');
+      const wheelDistance = await body.evaluate((el) => el.scrollHeight);
       await body.hover();
-      await tab.mouse.wheel(0, 800);
+      await tab.mouse.wheel(0, wheelDistance);
       await tab.waitForFunction(isAtEnd, null, { timeout: 3000 });
       pass('the enlarged glossary example is reachable by mouse wheel');
       const after = await geometry();
@@ -1944,7 +2355,7 @@ async function assertScrolls(page, where) {
 
   /* The boss: a health bar that answers move, and lives that a miss spends. */
   {
-    const context = await browser.newContext({ reducedMotion: 'no-preference' });
+    const context = await browser.newContext({ reducedMotion: 'no-preference', viewport: { width: 280, height: 600 } });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const open = await context.newPage();
@@ -1961,6 +2372,17 @@ async function assertScrolls(page, where) {
     await open.waitForSelector(".mission.mode-boss", { timeout: 5000 });
     const width = () => open.$eval(".bosshp > i", (e) => parseFloat(e.style.width));
     const hearts = () => open.$$eval(".heart[data-on='true']", (els) => els.length);
+    const lifeWidths = () => open.locator('.heart').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    const initialLifeWidths = await lifeWidths();
+    const checkLifeShapes = async (remaining, mode) => {
+      const counter = open.locator('.hearts');
+      const glyphs = (await counter.locator('.heart[aria-hidden="true"]').allTextContents()).join('');
+      if (glyphs !== '♥'.repeat(remaining) + '♡'.repeat(3 - remaining) ||
+          await counter.getAttribute('aria-label') !== `${remaining} lives left` ||
+          (await lifeWidths()).join() !== initialLifeWidths.join()) {
+        fail(`the Boss life counter does not show ${remaining} of 3 by shape in ${mode} with stable slots`);
+      } else pass(`the Boss life counter shows ${remaining} of 3 by shape in ${mode}`);
+    };
     const cdp = await context.newCDPSession(open);
     const { root } = await cdp.send('DOM.getDocument');
     const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.bosshp' });
@@ -1981,6 +2403,7 @@ async function assertScrolls(page, where) {
     const startHearts = await hearts();
     if (startHp !== 100) fail(`the boss opened on ${startHp}% health`);
     if (startHearts !== 3) fail(`the boss fight opened with ${startHearts} lives`);
+    await checkLifeShapes(3, 'normal colors');
 
     const answerGender = async (right) => {
       const noun = await open.locator('.mission .prompt').textContent();
@@ -1994,6 +2417,7 @@ async function assertScrolls(page, where) {
     if (await width() !== 100 || await hearts() !== startHearts - 1 || await open.locator('.flash-heal').count()) {
       fail('a miss at full boss health showed healing, changed health, or did not spend one life');
     } else pass('a miss at full boss health spends a life without showing healing');
+    await checkLifeShapes(2, 'normal colors');
     await open.locator('.mission-foot button').click();
 
     await answerGender(true);
@@ -2010,6 +2434,7 @@ async function assertScrolls(page, where) {
       if ((await open.locator('.flash-heal').allTextContents()).join('') !== `+${restored}` || await hp() !== expectedHp || await hearts() !== expectedLives) {
         fail(`boss healing feedback or state is incorrect for +${restored} HP`);
       } else pass(`a miss spends a life and reports +${restored} HP restored`);
+      await checkLifeShapes(expectedLives, 'normal colors');
       await checkMeter(expectedHp);
       if (restored === 7) {
         firstAnimation = await open.evaluateHandle(() => document.querySelector('.flash-heal')?.getAnimations()[0]);
@@ -2038,6 +2463,16 @@ async function assertScrolls(page, where) {
     if (await open.locator('.flash-slot .flash').count() || await hp() !== maxHp || await hearts() !== startHearts) {
       fail('a quick boss retry retains prior feedback or does not reset the fight');
     } else pass('a quick boss retry clears the previous fight’s flash');
+    await open.emulateMedia({ forcedColors: 'active' });
+    if (!await open.evaluate(() => matchMedia('(forced-colors: active)').matches)) fail('forced colors emulation is inactive');
+    await checkLifeShapes(3, 'forced colors');
+    await answerGender(false);
+    await checkLifeShapes(2, 'forced colors');
+    const colors = await open.locator('.heart').evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+    if (new Set(colors).size !== 1 || await hp() !== maxHp || await hearts() !== 2) {
+      fail('the forced-colors Boss lives test did not exercise the same-color glyphs or preserve fight state');
+    }
+    await assertPageFixed(open, 'the Boss life counter at 280×600');
     await context.close();
   }
 
@@ -2421,8 +2856,82 @@ async function assertScrolls(page, where) {
       await tab.locator('.verdict').waitFor();
       if (!await tab.locator('.verdict-good').count()) fail(`${prompt} no longer accepts ${answer}`);
       else pass(`${prompt} still accepts ${answer}`);
-      if (mod === 'rules') checkRule(await tab.locator('.feedback .why').textContent(), 'the article rule verdict');
+      if (mod === 'rules') {
+        const feedback = tab.locator('.feedback .why');
+        checkRule(await feedback.textContent(), 'the article rule verdict');
+        await tab.setViewportSize({ width: 280, height: 360 });
+        const link = feedback.getByRole('button', { name: 'feminine', exact: true }).first();
+        await link.press('Enter');
+        const dialog = tab.getByRole('dialog', { name: 'feminine', exact: true });
+        const definition = await dialog.locator('.gloss-what').textContent();
+        const example = dialog.locator('.gloss-ex');
+        if (!definition.includes('usually take la in the singular') || !definition.includes('with a stressed a sound') ||
+            !definition.includes('Agreement stays feminine') || await example.count() !== 1 ||
+            await example.textContent() !== 'el agua fría (singular), las aguas frías (plural).') {
+          fail('the feminine glossary does not explain el agua and feminine agreement');
+        } else pass('the feminine glossary explains el agua fría without changing the answer');
+        if (await example.count()) {
+          await example.scrollIntoViewIfNeeded();
+          if (!await example.evaluate((el) => {
+            const frame = el.closest('.gloss-body').getBoundingClientRect();
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return [...range.getClientRects()].every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+              line.top >= Math.max(0, frame.top) - 1 && line.bottom <= Math.min(innerHeight, frame.bottom) + 1);
+          })) fail('the feminine examples are not reachable at 280×360');
+        }
+        await tab.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'hidden' });
+        if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the feminine glossary does not return keyboard focus');
+      }
     }
+    await context.close();
+  }
+
+  /* The adjective glossary shows agreement without implying every form changes. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.getByRole('button', { name: /^Los Cimientos,/ }).click();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === 'rul:sfx:-ous');
+      if (index < 0) throw new Error('missing -ous suffix fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== '-ous') fail('the adjective glossary test did not draw -ous');
+    const input = mission.getByRole('textbox', { name: 'Your answer' });
+    await input.fill('-oso');
+    await input.press('Enter');
+    if (!await mission.locator('.verdict-good').count()) fail('the -ous drill no longer accepts -oso');
+    await tab.setViewportSize({ width: 280, height: 360 });
+    const link = mission.locator('.feedback .why').getByRole('button', { name: 'adjective', exact: true });
+    await link.press('Enter');
+    const dialog = tab.getByRole('dialog', { name: 'adjective', exact: true });
+    const definition = await dialog.locator('.gloss-what').textContent();
+    const example = dialog.locator('.gloss-ex');
+    if (!definition.includes('agree in gender and number with the nouns they describe') ||
+        !definition.includes('same form for masculine and feminine') ||
+        await example.textContent() !== 'un actor famoso / una actriz famosa; un resultado probable / una causa probable / unas causas probables.') {
+      fail('the adjective glossary does not show both kinds of gender agreement and a plural');
+    } else pass('the adjective glossary explains both gender patterns without changing the suffix answer');
+    await example.scrollIntoViewIfNeeded();
+    if (!await example.evaluate((el) => {
+      const frame = el.closest('.gloss-body').getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+        line.top >= Math.max(0, frame.top) - 1 && line.bottom <= Math.min(innerHeight, frame.bottom) + 1);
+    })) fail('the adjective examples are not reachable at 280×360');
+    await tab.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the adjective glossary does not return keyboard focus');
     await context.close();
   }
 
@@ -2446,6 +2955,8 @@ async function assertScrolls(page, where) {
       ['porque', 'lloviendo.', 'Which form fits?', ['está', 'esté'], 'está', 'good', 'Me quedo en casa porque', 'Me quedo en casa porque está lloviendo.'],
       ['porque', 'lloviendo.', 'Which form fits?', ['está', 'esté'], 'esté', 'bad', 'Me quedo en casa porque', 'Me quedo en casa porque está lloviendo.'],
       ['porque', 'hambre.', 'Which form fits?', ['tengo', 'tenga'], 'tengo', 'good', 'Como porque', 'Como porque tengo hambre.'],
+      ['mealegra', 'aquí.', 'Which form fits?', ['estás', 'estés'], 'estés', 'good', 'Me alegra que'],
+      ['mealegra', 'aquí.', 'Which form fits?', ['estás', 'estés'], 'estás', 'bad', 'Me alegra que'],
     ]) {
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
@@ -2485,6 +2996,53 @@ async function assertScrolls(page, where) {
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.moodSpeech)).join('|') !== spoken) fail(`${start} requests the wrong speech text`);
         await assertCardFits(tab, `${start} feedback at 280px`);
+      }
+    }
+    await context.close();
+  }
+
+  /* Both formation paths name -ra before asking the learner to type it. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.formationSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.formationSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    for (const [verb, stemForm, ra, se] of [['hablar', 'hablaron', 'hablara', 'hablase'], ['tener', 'tuvieron', 'tuviera', 'tuviese']]) {
+      for (const [guess, verdict] of [[ra, 'good'], [se, 'bad']]) {
+        await tab.goto(base + '/index.html');
+        await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+        await tab.evaluate(async (id) => {
+          const { poolFor } = await import('./src/lib/decks.js');
+          const pool = poolFor('subjunctive', 'plain');
+          const index = pool.findIndex((card) => card.id === id);
+          if (index < 0) throw new Error(`missing saved formation card ID: ${id}`);
+          Math.random = () => (index + 0.5) / pool.length;
+        }, `isf:${verb}`);
+        await tab.locator('.stage-btn[data-mode="plain"]').click();
+        const mission = tab.locator('.mission');
+        const subtitle = mission.locator('.prompt-sub');
+        if (await mission.locator('.prompt').textContent() !== verb || !await subtitle.isVisible() ||
+            await subtitle.textContent() !== 'Type the -ra form of the yo imperfect subjunctive') {
+          fail(`the ${verb} formation card does not ask for -ra before grading`);
+        }
+        await assertCardFits(tab, `the ${verb} formation prompt at 280×600`);
+        const input = mission.getByRole('textbox', { name: 'Your answer' });
+        await input.fill(guess);
+        await input.press('Enter');
+        if (!await mission.locator(`.verdict-${verdict}`).count() ||
+            !(await mission.locator('.feedback .why').textContent()).includes(`${stemForm} → drop -ron → ${ra}.`)) {
+          fail(`the ${verb} formation card changed grading or feedback for ${guess}`);
+        } else pass(`the ${verb} formation card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess}`);
+        if (verdict === 'good') {
+          await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+          if ((await tab.evaluate(() => window.formationSpeech)).join('|') !== ra) fail(`the ${verb} card requests the wrong speech text`);
+        }
+        await assertCardFits(tab, `the ${verb} formation feedback at 280×600`);
       }
     }
     await context.close();
@@ -2629,7 +3187,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* The childhood fear is already present when the puppy arrives. */
+  /* Aspect prompts and feedback distinguish routines, background, and completed events. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -2640,12 +3198,27 @@ async function assertScrolls(page, where) {
       window.speechSynthesis.cancel = () => {};
     }, UNLOCKED);
     const tab = await context.newPage();
+    const routineAndBackground = {
+      'siempre-bici': ['Iba uses the imperfect to describe a childhood routine: riding to school by bike.', 'As a kid I always rode my bike to school.'],
+      'todos-los-dias': ['Leía uses the imperfect to describe a past routine: reading the newspaper every day.', 'My grandfather read the newspaper every day.'],
+      generalmente: ['Comprábamos uses the imperfect to describe a past routine: usually shopping at the market.', 'We generally shopped at the market.'],
+      mientras: ['mientras — the state around an event, so the imperfect.', 'While I was making dinner, the phone rang.'],
+    };
     const cases = [
+      ['siempre-bici', 'De niño siempre ', 'en bicicleta a la escuela.', ['fui', 'iba'], 'iba', 'good'],
+      ['todos-los-dias', 'Mi abuelo ', 'el periódico todos los días.', ['leía', 'leyó'], 'leía', 'good'],
+      ['generalmente', 'Generalmente ', 'en el mercado.', ['comprábamos', 'compramos'], 'comprábamos', 'good'],
+      ['mientras', 'Mientras ', 'la cena, sonó el teléfono.', ['preparaba', 'preparé'], 'preparaba', 'good'],
       ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tenía', 'good'],
       ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tuve', 'bad'],
       ['dos-veces', '', 'a Oaxaca dos veces el año pasado.', ['fui', 'iba'], 'fui', 'good'],
+      ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezó', 'good'],
+      ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezaba', 'bad'],
+      ['interrupcion', 'Mientras yo cocinaba, alguien ', 'la puerta una sola vez y se fue.', ['tocó', 'tocaba'], 'tocó', 'good'],
+      ['interrupcion', 'Mientras yo cocinaba, alguien ', 'la puerta una sola vez y se fue.', ['tocó', 'tocaba'], 'tocaba', 'bad'],
     ];
     for (const [id, start, end, options, guess, verdict] of cases) {
+      const width = 280;
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
       const stage = tab.locator('.stage-btn[data-mode="ambush"]');
@@ -2665,13 +3238,55 @@ async function assertScrolls(page, where) {
       const mission = tab.locator('.mission.mode-ambush');
       const sentence = await mission.locator('.prompt').textContent();
       const choices = mission.locator('.ambush-opt');
-      if (!sentence.startsWith(start) || !sentence.endsWith(end) || (await choices.allTextContents()).sort().join('|') !== options.join('|')) {
+      if (!sentence.startsWith(start) || !sentence.endsWith(end) || (await choices.allTextContents()).sort().join('|') !== [...options].sort().join('|')) {
         fail(`the aspect card ${id} lacks its intended context or either original choice`);
       }
-      await assertCardFits(tab, `the ${id} aspect prompt at 280×600`);
+      const subtitle = mission.locator('.prompt-sub');
+      const expectedSubtitle = id === 'empezo' ? 'Actual start, not the scheduled time. Preterite or imperfect?' : 'Preterite or imperfect?';
+      if (!await subtitle.isVisible() || await subtitle.textContent() !== expectedSubtitle) {
+        fail(`the ${id} aspect card does not show its intended subtitle before grading`);
+      }
+      if (id === 'empezo') {
+        const withBlank = await mission.locator('.prompt').evaluate((el) =>
+          [...el.childNodes].map((node) => node.matches?.('.blank') ? '⌷' : node.textContent).join(''),
+        );
+        if (withBlank !== 'La película ⌷ a las ocho.' ||
+            await mission.getByRole('meter', { name: 'Mission countdown' }).getAttribute('aria-valuemax') !== '7') {
+          fail('the movie-start card did not preserve the prompt and 7-second countdown');
+        }
+      }
+      const checkMarketChoices = async (state) => {
+        const fits = await choices.evaluateAll((buttons) => {
+          if (buttons.length !== 2) return false;
+          const row = buttons[0].closest('.ambush').getBoundingClientRect();
+          const body = buttons[0].closest('.mission-body').getBoundingClientRect();
+          const boxes = buttons.map((button) => button.getBoundingClientRect());
+          return boxes[0].right <= boxes[1].left && Math.abs(boxes[0].width - boxes[1].width) <= 1 && buttons.every((button, i) => {
+            const b = boxes[i];
+            const range = document.createRange();
+            range.selectNodeContents(button);
+            return b.left >= Math.max(row.left, body.left) - 0.5 && b.right <= Math.min(row.right, body.right) + 0.5 &&
+              b.width >= 44 && b.height >= 44 && [...range.getClientRects()].every((text) =>
+                text.left >= b.left && text.right <= b.right && text.top >= b.top && text.bottom <= b.bottom);
+          });
+        });
+        if (!fits) fail(`the market choice labels or hit areas clip ${state} at ${width}×600`);
+        else pass(`the market choice labels and hit areas fit ${state} at ${width}×600`);
+      };
+      await assertCardFits(tab, `the ${id} aspect prompt at ${width}×600`);
+      if (id === 'generalmente') await checkMarketChoices('before grading');
       await choices.getByText(guess, { exact: true }).click();
+      if (id === 'generalmente') await checkMarketChoices('after grading');
       if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${id} graded ${guess} incorrectly`);
       else pass(`${id} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} in the stated context`);
+      if (routineAndBackground[id]) {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (why !== routineAndBackground[id].join(' ')) fail(`${id} shows the wrong explanation or translation`);
+        else pass(`${id} explains ${id === 'mientras' ? 'background' : 'the past routine'}`);
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}${guess} ${end}`) fail(`${id} requests the wrong audio`);
+        await assertCardFits(tab, `the ${id} feedback at ${width}×600`);
+      }
       if (id === 'cuando-nino') {
         const why = await mission.locator('.feedback .why').textContent();
         if (!why.includes('the fear was already there when the puppy arrived') || !why.includes('so the imperfect')) {
@@ -2679,6 +3294,28 @@ async function assertScrolls(page, where) {
         }
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}tenía ${end}`) fail('the childhood fear card requests the wrong sentence audio');
+      }
+      if (id === 'interrupcion') {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (!why.endsWith('While I was cooking, someone knocked on the door just once and left.')) {
+          fail('the door-knock feedback does not translate the completed event');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}tocó ${end}`) {
+          fail('the door-knock card does not replay the new sentence with tocó');
+        }
+        await assertCardFits(tab, `the door-knock ${verdict} feedback at 280×600`);
+      }
+      if (id === 'empezo') {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (!why.includes('the sentence reports when the movie actually began') ||
+            !why.includes('If it described the schedule, empezaba could fit.') ||
+            !why.endsWith('The movie started at eight.')) fail('the movie-start feedback does not explain why actual start matters');
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== 'La película empezó a las ocho.') {
+          fail('the movie-start card requests the wrong sentence audio');
+        }
+        await assertCardFits(tab, `the movie-start ${verdict} feedback at 280×600`);
       }
     }
     await context.close();
@@ -2755,6 +3392,13 @@ async function assertScrolls(page, where) {
       const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'saber', exact: name === 'Four that change' }) });
       if (!contrast.test(await row.textContent())) fail(`${name} does not show both readings of supe`);
       else pass(`${name} shows both readings of supe`);
+      if (name === 'Four that change') {
+        const conocer = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'conocer', exact: true }) });
+        const cells = await conocer.getByRole('cell').allTextContents();
+        if (cells[1] !== 'Conocí a Ana en 2019. — I met Ana in 2019.' || cells[2] !== 'Conocía bien a Ana. — I knew Ana well.') {
+          fail('Four that change does not distinguish meeting someone from knowing them personally');
+        } else pass('Four that change contrasts meeting Ana with knowing her well');
+      }
     }
     for (const [id, question, speech] of [
       ['prets:saber', 'saber', 'supe'],
@@ -2786,23 +3430,136 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* The -or ending suggests an article but does not determine it. */
+  /* Preterite poder does not always imply a failed attempt. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
-    const examples = 'el color, el doctor; but la flor, la labor';
+    const openPast = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    };
+    const note = `No pude can mean “I couldn't” or “I didn't manage to,” depending on the context.`;
+    await openPast();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Strong preterites', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play poder', exact: true }) });
+    if (await row.getByRole('cell').last().textContent() !== note) fail('the strong preterites table excludes a valid no pude translation');
+    else pass('the strong preterites table allows both no pude translations');
+    for (const id of ['prets:poder', 'pret:poder:pude']) {
+      await openPast();
+      const stage = tab.locator('.stage-btn[data-mode="plain"]');
+      const size = Number(await stage.locator('.stage-size').textContent());
+      await tab.evaluate(async ({ id, size }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('past', 'plain'), size, {}, Date.now());
+          if (first?.id === id && (id === 'prets:poder' || first.q.endsWith('dormir anoche.'))) {
+            Math.random = rng(seed);
+            return;
+          }
+        }
+        throw new Error(`cannot draw ${id}`);
+      }, { id, size });
+      await stage.click();
+      const mission = tab.locator('.mission');
+      const input = mission.getByRole('textbox', { name: 'Your answer' });
+      await input.fill('pude');
+      await input.press('Enter');
+      const why = await mission.locator('.feedback .why').textContent();
+      const expected = id === 'prets:poder' ? `Stem pud- — pude, pudiste, pudo, pudimos, pudieron. ${note}` :
+        `No pude dormir anoche. — I couldn't sleep last night.`;
+      if (!await mission.locator('.verdict-good').count() || why !== expected) fail(`${id} does not accept and explain pude`);
+      else pass(`${id} accepts and explains pude`);
+      await assertCardFits(tab, `${id} feedback at 280×600`);
+    }
+    await context.close();
+  }
+
+  /* Preterite querer does not require an attempt or, when negated, a refusal. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.quererSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.quererSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openPast = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    };
+    await openPast();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Four that change', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'querer', exact: true }) });
+    const cells = await row.getByRole('cell').allTextContents();
+    if (cells[1] !== 'quiso — wanted; the context can suggest an attempt · no quiso — didn’t want to; can mean refused' || cells[2] !== 'quería — wanted') {
+      fail('the querer Codex row requires an attempt or refusal, or changes the imperfect');
+    } else pass('the querer Codex row does not require an attempt or refusal');
+    const note = 'Context decides: no quiso venir can mean “he refused to come.” No quisimos que nadie se enterara means “we didn’t want anyone to find out.”';
+    await tab.getByRole('button', { name: 'Strong preterites', exact: true }).click();
+    const stemRow = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play querer', exact: true }) });
+    if (await stemRow.getByRole('cell').last().textContent() !== note) fail('the strong preterites table omits the querer contrast');
+    for (const [id, suffix, answer, expected, speech] of [
+      ['pret:querer:quisieron', 'pagar la cuenta.', 'quisieron', 'quisieron pagar la cuenta. — They wanted to pay the bill.', 'quisieron pagar la cuenta.'],
+      ['prets:querer', 'querer', 'quise', `Stem quis- — quise, quisiste, quiso, quisimos, quisieron. ${note}`, 'quise'],
+    ]) {
+      await openPast();
+      const stage = tab.locator('.stage-btn[data-mode="plain"]');
+      const size = Number(await stage.locator('.stage-size').textContent());
+      await tab.evaluate(async ({ id, size, suffix }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('past', 'plain'), size, {}, Date.now());
+          if (first?.id === id && first.q.endsWith(suffix)) { Math.random = rng(seed); return; }
+        }
+        throw new Error(`cannot draw the saved ${id} card`);
+      }, { id, size, suffix });
+      await stage.click();
+      const mission = tab.locator('.mission');
+      if (!(await mission.locator('.prompt').textContent()).endsWith(suffix)) fail(`the querer regression test did not draw ${id}`);
+      const input = mission.getByRole('textbox', { name: 'Your answer' });
+      await input.fill(answer);
+      await input.press('Enter');
+      if (!await mission.locator('.verdict-good').count() || await mission.locator('.feedback .why').textContent() !== expected) {
+        fail(`${id} does not accept and explain ${answer}`);
+      } else pass(`${id} accepts and explains ${answer}`);
+      await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+      if ((await tab.evaluate(() => window.quererSpeech)).join('|') !== speech) fail(`${id} speech text changed`);
+      await assertCardFits(tab, `the ${id} feedback at 280×600`);
+    }
+    await context.close();
+  }
+
+  /* The -or and -umbre endings suggest an article but do not determine it. */
+  for (const [ending, article, examples] of [
+    ['-or', 'el', 'el color, el doctor; but la flor, la labor'],
+    ['-umbre', 'la', 'la costumbre, la cumbre; but el alumbre'],
+  ]) {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
     const openRegion = (name) => tab.locator('.map-cell').filter({ has: tab.locator('.node-label').getByText(name, { exact: true }) }).locator('.node').click();
     for (const name of ['Los Cimientos', 'El o La']) {
       await tab.goto(base + '/index.html');
       await openRegion(name);
       await tab.locator('.codex-link').click();
       if (name === 'Los Cimientos') await tab.getByRole('button', { name: 'Gender', exact: true }).click();
-      const entry = tab.locator(name === 'Los Cimientos' ? 'tr' : '.codex .card.lift').filter({ has: tab.getByText('-or', { exact: true }) });
-      const usual = entry.getByText('usually el', { exact: true });
+      const entry = tab.locator(name === 'Los Cimientos' ? 'tr' : '.codex .card.lift').filter({ has: tab.getByText(ending, { exact: true }) });
+      const usual = entry.getByText(`usually ${article}`, { exact: true });
       const sample = entry.getByText(examples, { exact: true });
-      if (!await usual.isVisible() || !await sample.isVisible()) fail(`${name} Codex does not qualify -or or show the feminine examples`);
+      if (!await usual.isVisible() || !await sample.isVisible()) fail(`${name} Codex does not qualify ${ending} or show its exceptions`);
       else {
         await sample.scrollIntoViewIfNeeded();
         const reachable = await entry.evaluate((el) => {
@@ -2811,34 +3568,35 @@ async function assertScrolls(page, where) {
           range.selectNodeContents(el);
           return [...range.getClientRects()].every((box) => box.left >= frame.left - 1 && box.right <= frame.right + 1);
         });
-        if (!reachable) fail(`${name} Codex clips the -or examples at 280px`);
-        else pass(`${name} Codex shows the usual article and feminine -or examples`);
+        if (!reachable) fail(`${name} Codex clips the ${ending} examples at 280px`);
+        else pass(`${name} Codex shows the usual article and exceptions for ${ending}`);
       }
     }
-    for (const [guess, verdict] of [['el', 'good'], ['la', 'bad']]) {
+    for (const guess of ['el', 'la']) {
+      const verdict = guess === article ? 'good' : 'bad';
       await tab.goto(base + '/index.html');
       await openRegion('Los Cimientos');
-      await tab.evaluate(async () => {
+      await tab.evaluate(async (ending) => {
         const { poolFor } = await import('./src/lib/decks.js');
         const pool = poolFor('rules', 'plain');
-        const index = pool.findIndex((card) => card.id === 'rul:gen:-or');
-        if (index < 0) throw new Error('missing saved -or rule card ID');
+        const index = pool.findIndex((card) => card.id === `rul:gen:${ending}`);
+        if (index < 0) throw new Error(`missing saved ${ending} rule card ID`);
         Math.random = () => (index + 0.5) / pool.length;
-      });
+      }, ending);
       await tab.locator('.stage-btn[data-mode="plain"]').click();
       const mission = tab.locator('.mission');
       const choices = mission.locator('.opt');
-      if (await mission.locator('.prompt').textContent() !== '-or' ||
+      if (await mission.locator('.prompt').textContent() !== ending ||
           await mission.locator('.prompt-sub').textContent() !== 'Which article usually goes with this ending?' ||
           (await choices.allTextContents()).map((s) => s.replace(/^\d+\s*/, '')).sort().join('|') !== 'el|la') {
-        fail('the -or card does not ask for the usual article with both original choices');
+        fail(`the ${ending} card does not ask for the usual article with both original choices`);
       }
-      await assertCardFits(tab, 'the -or rule question at 280×600');
+      await assertCardFits(tab, `the ${ending} rule question at 280×600`);
       await choices.filter({ hasText: new RegExp(`${guess}$`) }).click();
       if (!await mission.locator(`.verdict-${verdict}`).count() || await mission.locator('.feedback .why').textContent() !== `${examples}.`) {
-        fail(`the -or rule card does not grade or explain ${guess} correctly`);
-      } else pass(`the -or rule card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} and shows the feminine examples`);
-      await assertCardFits(tab, 'the -or rule feedback at 280×600');
+        fail(`the ${ending} rule card does not grade or explain ${guess} correctly`);
+      } else pass(`the ${ending} rule card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} and shows the examples`);
+      await assertCardFits(tab, `the ${ending} rule feedback at 280×600`);
     }
     await context.close();
   }
@@ -2925,6 +3683,65 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Imperfect verbs can share an irregular pattern, as prever shares ver's. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async (name) => {
+      await tab.goto(base + '/index.html');
+      await tab.click(`.map-cell:has(.node-label:text-is("${name}")) .node`);
+    };
+    const example = 'prever → preveía';
+    await tab.setViewportSize({ width: 280, height: 360 });
+    await openRegion('El Pasado');
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'The imperfect', exact: true }).click();
+    if (!(await tab.locator('.codex-body .lede').textContent()).includes('three irregular patterns')) {
+      fail('the imperfect overview still gives an exhaustive count of irregular verbs');
+    }
+    // Select the same chapter on the baseline so the wording assertion is the failure.
+    await tab.getByRole('button', { name: /^(Irregular patterns|Its three irregulars)$/ }).click();
+    if (await tab.locator('.codex .screen-title h2').textContent() !== 'Three irregular imperfect patterns' ||
+        !(await tab.locator('.codex-body .lede').textContent()).includes(`${example} follows ver → veía`)) {
+      fail('the imperfect Codex does not distinguish the three patterns from an exhaustive list');
+    } else pass('the imperfect Codex explains that prever follows ver');
+    const heading = tab.locator('.codex .screen-title h2');
+    if (!await heading.evaluate((el) => {
+      const frame = el.parentElement.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return [...range.getClientRects()].every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+        line.top >= frame.top - 1 && line.bottom <= frame.bottom + 1);
+    })) fail('the imperfect patterns heading is clipped at 280×360');
+    await assertPageFixed(tab, 'the imperfect patterns Codex at 280×360');
+    await tab.setViewportSize({ width: 280, height: 600 });
+    await openRegion('Los Cimientos');
+    const prompt = 'Irregular verbs in the imperfect';
+    await tab.evaluate(async (id) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === id);
+      if (index < 0) throw new Error(`missing saved imperfect pattern card ID: ${id}`);
+      Math.random = () => (index + 0.5) / pool.length;
+    }, `rul:impf:${prompt}`);
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== prompt ||
+        await mission.locator('.prompt-sub').textContent() !== 'Which verbs show the irregular patterns?') {
+      fail('the imperfect drill does not ask about patterns');
+    }
+    await assertCardFits(tab, 'the imperfect patterns question at 280×600');
+    await mission.locator('.opt').filter({ hasText: 'Three: ser, ir, ver' }).click();
+    if (!await mission.locator('.verdict-good').count() ||
+        !(await mission.locator('.feedback .why').textContent()).includes(`Prever follows ver: ${example}.`)) {
+      fail('the imperfect drill does not preserve its answer and explain preveía');
+    } else pass('the imperfect drill keeps its ID and answer and explains preveía');
+    await assertCardFits(tab, 'the imperfect patterns feedback at 280×600');
+    await context.close();
+  }
+
   /* The usual gerund pattern and the exception agree across both regions. */
   {
     const context = await browser.newContext({ viewport: { width: 320, height: 640 } });
@@ -2965,6 +3782,81 @@ async function assertScrolls(page, where) {
         fail(`${region} gerund drill does not preserve the answer and explain yendo`);
       } else pass(`${region} gerund drill still accepts ${answer} and explains yendo`);
     }
+    await context.close();
+  }
+
+  /* The regular participle drill preserves its saved ID and explains an exception. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const prompt = 'Regular past participle ending for -er and -ir verbs';
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    };
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Verb endings', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: prompt, exact: true }) });
+    if (await row.count() !== 1 || await row.getByRole('cell').nth(1).textContent() !== '-ido') {
+      fail('the Verb endings Codex does not qualify the regular -ido ending');
+    } else pass('the Verb endings Codex qualifies the regular -ido ending');
+    await openRegion();
+    await tab.evaluate(async (id) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === id);
+      if (index < 0) throw new Error(`missing saved participle card ID: ${id}`);
+      Math.random = () => (index + 0.5) / pool.length;
+    }, 'rul:ve:Past participle of an -er or -ir verb');
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== prompt) fail('the participle drill does not ask for the regular pattern');
+    await assertCardFits(tab, 'the regular participle prompt at 280×600');
+    await mission.locator('.opt').filter({ hasText: /-ido$/ }).click();
+    if (!await mission.locator('.verdict-good').count() ||
+        await mission.locator('.feedback .why').textContent() !== 'Regular: comido, vivido. Irregular example: escribir → escrito.') {
+      fail('the participle drill does not preserve -ido and explain the irregular example');
+    } else pass('the participle drill retains its ID and accepts -ido while explaining escrito');
+    await assertCardFits(tab, 'the regular participle feedback at 280×600');
+    await context.close();
+  }
+
+  /* The present subjunctive recipe does not carry every stem change into nosotros. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    };
+    const examples = (text) => text.includes('tengo → teng- → tenga') && /yo pueda,? but nosotros podamos/.test(text);
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Subjunctive recipe', exact: true }).click();
+    if (!examples(await tab.locator('.codex-body .lede').textContent())) fail('the Codex recipe does not contrast pueda and podamos');
+    else pass('the Codex recipe explains both tengo and the poder contrast');
+    await openRegion();
+    const question = 'Present subjunctive, the regular recipe';
+    await tab.evaluate(async (id) => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('rules', 'plain');
+      const index = pool.findIndex((card) => card.id === id);
+      if (index < 0) throw new Error(`missing saved subjunctive card ID: ${id}`);
+      Math.random = () => (index + 0.5) / pool.length;
+    }, `rul:sj:${question}`);
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== question) fail('the subjunctive recipe test drew the wrong card');
+    await mission.locator('.opt').filter({ hasText: 'Take the yo form, drop the -o, flip the vowel' }).click();
+    if (!await mission.locator('.verdict-good').count() || !examples(await mission.locator('.feedback .why').textContent())) {
+      fail('the subjunctive drill does not preserve the correct answer and explain pueda versus podamos');
+    } else pass('the subjunctive drill keeps its answer and explains pueda versus podamos');
+    await assertCardFits(tab, 'the subjunctive recipe feedback at 280×600');
     await context.close();
   }
 
@@ -3198,7 +4090,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* La Calle gives ticket context and accepts Mexican alternatives without spelling warnings. */
+  /* La Calle gives target clues and accepts Mexican alternatives without spelling warnings. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -3223,6 +4115,10 @@ async function assertScrolls(page, where) {
     const ticketCells = await ticket.getByRole('cell').allTextContents();
     if (ticketCells.slice(1).join('|') !== `billete|bus ticket|${ticketNote}`) fail('the La Calle Codex does not describe the bus ticket contrast');
     else pass('the La Calle Codex distinguishes the bus ticket and banknote meanings');
+    const checkRow = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play checar', exact: true }) });
+    if ((await checkRow.getByRole('cell').allTextContents()).slice(1).join('|') !== "comprobar|to check|From English 'check'. Checa esto.") {
+      fail('the checar clue changes the Codex translation or note');
+    }
     for (const [canon, prompt, guess, verdict] of [
       ['celular', 'cell phone', 'cel', 'good'],
       ['celular', 'cell phone', 'celular', 'good'],
@@ -3233,6 +4129,9 @@ async function assertScrolls(page, where) {
       ['boleto', 'bus ticket', 'boleto', 'good'],
       ['boleto', 'bus ticket', 'entrada', 'bad'],
       ['boleto', 'bus ticket', 'billete', 'bad'],
+      ['checar', 'to check', 'checar', 'good'],
+      ['checar', 'to check', 'revisar', 'bad'],
+      ['checar', 'to check', 'chequear', 'bad'],
     ]) {
       await openRegion();
       await tab.evaluate(async (word) => {
@@ -3245,6 +4144,12 @@ async function assertScrolls(page, where) {
       await tab.click('.stage-btn[data-mode="plain"]');
       const mission = tab.locator('.mission');
       const input = mission.locator('.answer-input');
+      const subtitle = mission.locator('.prompt-sub');
+      const expectedSubtitle = canon === 'checar' ? 'Type the two-syllable Mexican verb borrowed from English ‘check’.' : 'Type the Mexican word';
+      if (!await subtitle.isVisible() || await subtitle.textContent() !== expectedSubtitle || await mission.locator('.feedback').count()) {
+        fail(`La Calle does not show the expected pre-answer instruction for ${prompt}`);
+      }
+      if (canon === 'checar') await assertCardFits(tab, 'the La Calle borrowing clue at 280×600');
       if (canon === 'boleto') {
         if (await mission.locator('.prompt').textContent() !== prompt) fail('the boleto card does not specify a bus ticket before the answer');
         await assertCardFits(tab, 'the La Calle bus ticket question at 280×600');
@@ -3271,29 +4176,44 @@ async function assertScrolls(page, where) {
         await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
         if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the bus ticket card does not request its canonical audio');
         await assertCardFits(tab, 'the La Calle bus ticket feedback at 280×600');
+      } else if (canon === 'checar') {
+        if (await mission.locator('.feedback .why').textContent() !== "Spain says comprobar. From English 'check'. Checa esto.") {
+          fail('the checar feedback does not retain its original explanation');
+        }
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.calleSpeech)).join('|') !== canon) fail('the checar card does not request its canonical audio');
       }
     }
     await context.close();
   }
 
-  /* An accepted suffix variant is not a misspelling of the combined answer. */
+  /* Accepted suffix variants keep their spelling verdict and can use matching examples. */
   {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
-    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.suffixSpeech = [];
+      if (location.search === '?no-speech') window.SpeechSynthesisUtterance = undefined;
+      window.speechSynthesis.speak = ({ text, lang }) => window.suffixSpeech.push([text, lang]);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
     const tab = await context.newPage();
-    for (const [prompt, typed, verdict, explanation] of [
-      ['-ance / -ence', '-ancia', 'Correct', '-ancia / -encia'],
-      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia'],
-      ['-ance / -ence', 'ENCIA', 'Correct', '-ancia / -encia'],
-      ['-able / -ible', '-ible', 'Correct', '-able / -ible'],
-      ['-ance / -ence', '-ación', 'The answer is -ancia / -encia', '-ancia / -encia'],
+    for (const [prompt, typed, verdict, explanation, example, audio = example, action = 'check'] of [
+      ['-ance / -ence', '-ancia', 'Correct', '-ancia / -encia', 'importancia'],
+      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia', 'diferencia'],
+      ['-ance / -ence', '  ENCIA!  ', 'Correct', '-ancia / -encia', 'diferencia'],
+      ['-ance / -ence', '-ancia / -encia', 'Correct', '-ancia / -encia', null, 'importancia'],
+      ['-able / -ible', '-ible', 'Correct', '-able / -ible', null, 'probable'],
+      ['-ance / -ence', '-ación', 'The answer is -ancia / -encia', '-ancia / -encia', null, 'importancia'],
+      ['-ance / -ence', '-encia', 'The answer is -ancia / -encia', '-ancia / -encia', null, 'importancia', 'give-up'],
+      ['-ance / -ence', '-encia', 'Correct', '-ancia / -encia', 'diferencia', null, 'no-speech'],
       ['-tion', '-cion', 'Correct — spelled -ción', '-ción'],
       ['-tion', 'cion', 'Correct — spelled ción', '-ción'],
       ['-tion', 'cio\u0301n', 'Correct', '-ción'],
       ['-tion', 'ción!', 'Correct', '-ción'],
     ]) {
-      await tab.goto(base + '/index.html');
+      await tab.goto(base + '/index.html' + (action === 'no-speech' ? '?no-speech' : ''));
       await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
       await tab.evaluate(async (question) => {
         const { poolFor } = await import('./src/lib/decks.js');
@@ -3309,11 +4229,26 @@ async function assertScrolls(page, where) {
         continue;
       }
       await tab.getByRole('textbox', { name: 'Your answer' }).fill(typed);
-      await tab.getByRole('button', { name: 'Check', exact: true }).click();
+      await tab.getByRole('button', { name: action === 'give-up' ? "I don't know" : 'Check', exact: true }).click();
       const actual = await tab.locator('.verdict-text').textContent();
       const why = await tab.locator('.feedback .why').textContent();
       if (actual !== verdict || !why.includes(explanation)) fail(`${prompt}, ${typed}: wrong suffix feedback (${actual})`);
       else pass(`${prompt}, ${typed}: shows ${verdict}`);
+      if (example ? !why.endsWith(`Example: ${example}.`) : why.includes('Example:')) {
+        fail(`${prompt}, ${typed}: wrong matching example`);
+      }
+      const hearIt = tab.getByRole('button', { name: 'Hear it', exact: true });
+      if (action === 'no-speech') {
+        if (await hearIt.count() || !await tab.getByText('Audio unavailable.', { exact: true }).isVisible()) {
+          fail('suffix feedback does not preserve the missing-audio notice');
+        }
+      } else if (audio) {
+        await hearIt.click();
+        if (JSON.stringify(await tab.evaluate(() => window.suffixSpeech)) !== JSON.stringify([[audio, 'es-MX']])) {
+          fail(`${prompt}, ${typed}: requests the wrong feedback audio`);
+        } else pass(`${prompt}, ${typed}: requests ${audio}`);
+      }
+      if (example) await assertCardFits(tab, 'matched suffix feedback at 280×600');
     }
     await context.close();
   }
@@ -3496,9 +4431,9 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Ambush swipes start on the choices, and tapping a choice still works. */
+  /* Ambush explains the timer and the touch and keyboard controls before entry. */
   {
-    const context = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true });
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, hasTouch: true, isMobile: true });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
@@ -3511,24 +4446,53 @@ async function assertScrolls(page, where) {
       await input.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
     const choices = tab.locator('.ambush-opt');
-    for (const expected of [1, 0]) {
+    for (const [control, expected, label] of [
+      ['swipe', 1, 'a right swipe across the choices'],
+      ['tap', 0, 'a tap on the left choice'],
+      ['1', 0, 'key 1 for the left choice'],
+      ['2', 1, 'key 2 for the right choice'],
+    ]) {
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
       const stage = tab.locator('.stage-btn[data-mode="ambush"]');
-      const note = await stage.locator('.stage-text > em').innerText();
-      if (!/tap an answer.*swipe left or right across the choices/i.test(note)) fail('the Ambush briefing omits tapping or the swipe area');
-      await stage.tap();
+      const note = stage.locator('.stage-text > em');
+      const copy = await note.innerText();
+      const seconds = /^You have (\d+) seconds per choice card, starting with the first\./.exec(copy)?.[1];
+      if (seconds !== '7' || !/tap an answer.*swipe left or right across the choices/i.test(copy)) {
+        fail('the Ambush briefing omits the first-card limit, tapping, or the swipe area');
+      }
+      const shortcut = /Press 1 for the left choice or 2 for the right\./;
+      if (!shortcut.test(copy) || !await tab.getByRole('button', { name: shortcut }).and(stage).count()) {
+        fail('the Ambush briefing omits keyboard shortcuts in its visible text or accessible name');
+      }
+      await note.scrollIntoViewIfNeeded();
+      const fits = await note.evaluate((el) => {
+        const card = el.closest('.stage-btn').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].every((line) =>
+          line.left >= card.left && line.right <= card.right && line.top >= card.top && line.bottom <= card.bottom);
+      });
+      if (!fits) fail('the Ambush briefing clips at 280×600');
+      if (control === '1' || control === '2') await stage.press('Enter');
+      else await stage.tap();
       await choices.first().waitFor();
-      if (expected === 1) {
+      const timer = tab.getByRole('meter', { name: 'Mission countdown', exact: true });
+      if (!seconds || await timer.getAttribute('aria-valuemax') !== seconds) fail('the first Ambush card countdown does not match its briefing');
+      else pass('the Ambush briefing matches the first choice card countdown');
+      if (control === 'swipe') {
         await swipeRight(tab.locator('.mission .prompt'));
         if (await tab.locator('.feedback').count()) fail('a swipe on the Ambush prompt submitted an answer');
         await swipeRight(choices.first());
-      } else await choices.first().tap();
+      } else if (control === 'tap') await choices.first().tap();
+      else await tab.keyboard.press(control);
       await tab.locator('.feedback').waitFor({ timeout: 3000 });
       const states = await choices.evaluateAll((buttons) => buttons.map((button) => button.dataset.s));
-      const selected = states.includes('wrong') ? states.indexOf('wrong') : states.indexOf('right');
-      if (selected !== expected) fail(`Ambush chose the wrong option after ${expected === 1 ? 'a right swipe' : 'a tap'}`);
-      else pass(`Ambush accepts ${expected === 1 ? 'a right swipe across the choices' : 'a tap on the left choice'}`);
+      const correct = !!await tab.locator('.verdict-good').count();
+      // A timeout marks the correct choice, but no submitted choice.
+      const selected = states.indexOf(correct ? 'right' : 'wrong');
+      if (selected !== expected) fail(`Ambush did not submit the expected option after ${label}`);
+      else pass(`Ambush accepts ${label}`);
     }
     await context.close();
   }
@@ -3796,6 +4760,46 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Bare verb prompts in different tenses must have distinct Lab labels. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 } });
+    await noWebfont(context);
+    const save = JSON.parse(UNLOCKED);
+    for (const id of ['prets:tener', 'isf:tener', 'isf:hablar']) {
+      save.items[id] = { right: 1, wrong: 5, streak: 0, ease: 2.4, interval: 1, due: 1, last: 1, lapses: id === 'isf:hablar' ? 4 : 3 };
+    }
+    await context.addInitScript((value) => localStorage.setItem('mx-pwa:mx:progress', value), JSON.stringify(save));
+    const tab = await context.newPage();
+    await tab.goto(base + '/index.html');
+    await tab.click('.dock-btn[aria-label^="Lab"]');
+    await tab.getByText('Cards you keep missing', { exact: true }).waitFor();
+    const list = tab.locator('.lab-screen .panel').filter({ hasText: 'How the schedule is doing' }).locator('.requeue-l');
+    const expected = ['hablar (imperfect subjunctive) · 4', 'tener (preterite) · 3', 'tener (imperfect subjunctive) · 3'];
+    const entries = await list.locator('span').allTextContents();
+    if (JSON.stringify(entries) !== JSON.stringify(expected)) fail(`Lab shows the wrong tense labels, counts, or order: ${entries.join(', ')}`);
+    else pass('Lab distinguishes tener preterite from imperfect subjunctive and preserves miss counts and order');
+    for (const scale of [100, 200]) {
+      const fits = await list.evaluate((el, scale) => {
+        const chips = [...el.querySelectorAll('span')];
+        if (scale === 200) {
+          for (const chip of chips) chip.style.fontSize = `${2 * parseFloat(getComputedStyle(chip).fontSize)}px`;
+        }
+        const listBox = el.getBoundingClientRect();
+        return chips.every((chip) => {
+          const range = document.createRange();
+          range.selectNodeContents(chip);
+          const box = chip.getBoundingClientRect();
+          return box.left >= listBox.left - 1 && box.right <= listBox.right + 1 &&
+            [...range.getClientRects()].every((text) => text.left >= box.left - 1 && text.right <= box.right + 1);
+        });
+      }, scale);
+      if (!fits) fail(`Lab tense labels clip at 280px and ${scale}% text`);
+    }
+    await assertPageFixed(tab, 'Lab tense labels at 280×600');
+    if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== JSON.stringify(save)) fail('Lab tense labels change saved progress');
+    await context.close();
+  }
+
   /* Lab labels shared suffix history by rule and excludes retired cards. */
   {
     const context = await browser.newContext();
@@ -4001,6 +5005,110 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* A single r can also represent the trill inside a word. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.trillSpeech = [];
+      window.speechSynthesis.speak = ({ text, lang }) => window.trillSpeech.push([text, lang]);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.getByRole('button', { name: /^El Oído,/ }).click();
+    };
+    const examples = 'perro, rojo, carro, enredo';
+    const answer = 'Trilled — as is any r that starts a word';
+    const note = 'Within a word, a single r is also trilled after n, l, or s, as in enredo.';
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    const play = tab.getByRole('button', { name: 'Play rr examples', exact: true });
+    const row = tab.getByRole('row').filter({ has: play });
+    const cells = await row.getByRole('cell').allTextContents();
+    if (cells[0] !== 'rr' || cells[1] !== `${answer}. ${note}` || !cells[2]?.includes(examples)) {
+      fail('the rr Codex row does not contrast double rr, initial r, and r after n, l, or s');
+    }
+    await play.press('Enter');
+    if (JSON.stringify(await tab.evaluate(() => window.trillSpeech)) !== JSON.stringify([[examples, 'es-MX']])) {
+      fail('the rr Codex audio does not request all four examples');
+    }
+    await openRegion();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', 'plain');
+      const index = pool.findIndex((card) => card.id === 'snd:rr');
+      if (index < 0) throw new Error('missing rr drill fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    if (await mission.locator('.prompt').textContent() !== 'rr') fail('the trill test did not draw snd:rr');
+    await mission.getByRole('button', { name: /Trilled — as is any r that starts a word$/ }).click();
+    if (!await mission.locator('.verdict-good').count() ||
+        await mission.locator('.feedback .why').textContent() !== `As in ${examples}. ${note}`) {
+      fail('the rr drill does not keep the keyed answer and explain single r inside a word');
+    } else pass('the rr Codex and drill explain single r after n, l, or s without changing the answer');
+    await assertCardFits(tab, 'the rr feedback at 280×600');
+    await context.close();
+  }
+
+  /* The taxi explanation distinguishes x between vowels from x before a consonant. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.taxiSpeech = [];
+      window.speechSynthesis.speak = ({ text, lang }) => window.taxiSpeech.push([text, lang]);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    const openRegion = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.getByRole('button', { name: /^El Oído,/ }).click();
+    };
+    const note = 'In taxi and éxito, x is between vowels and sounds like ks. Before a consonant, as in experto, it can also sound like s.';
+    await openRegion();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'The letter x', exact: true }).click();
+    const play = tab.getByRole('button', { name: 'Play taxi', exact: true });
+    const card = tab.locator('.codex .card.lift').filter({ has: play });
+    if (await card.locator('.card-k').textContent() !== 'taxi, éxito, experto' ||
+        await card.locator('.x-sound-label').textContent() !== 'ks' || await card.locator('.card-v').textContent() !== note) {
+      fail('the ks Codex note does not explain the position of x in its examples');
+    } else pass('the ks Codex note distinguishes between-vowel and pre-consonant x');
+    await play.press('Enter');
+    if (JSON.stringify(await tab.evaluate(() => window.taxiSpeech)) !== '[["taxi","es-MX"]]') fail('the ks Codex example does not request taxi');
+    await assertPageFixed(tab, 'the letter x Codex chapter at 280×600');
+    await openRegion();
+    await tab.evaluate(async () => {
+      const { poolFor } = await import('./src/lib/decks.js');
+      const pool = poolFor('sound', 'plain');
+      const index = pool.findIndex((card) => card.id === 'x:ks');
+      if (index < 0) throw new Error('missing taxi drill fixture');
+      Math.random = () => (index + 0.5) / pool.length;
+    });
+    await tab.locator('.stage-btn[data-mode="plain"]').click();
+    const mission = tab.locator('.mission');
+    const choices = mission.locator('.opt');
+    if (await mission.locator('.prompt').textContent() !== 'taxi' ||
+        (await choices.allTextContents()).map((s) => s.replace(/^\d+\s*/, '')).sort().join('|') !== 'h|ks|s|sh') {
+      fail('the taxi drill does not keep its prompt and four options');
+    }
+    await choices.filter({ hasText: /ks$/ }).click();
+    if (!await mission.locator('.verdict-good').count() || await mission.locator('.feedback .why').textContent() !== note) {
+      fail('the taxi drill does not accept ks and explain the position of x');
+    } else pass('the taxi drill accepts ks and explains the position of x');
+    await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+    if (JSON.stringify(await tab.evaluate(() => window.taxiSpeech)) !== '[["taxi","es-MX"]]') fail('the taxi drill does not request the original audio');
+    await assertCardFits(tab, 'the taxi drill feedback at 280×600');
+    await context.close();
+  }
+
   /* The y in yo is a consonant; the final y in hoy is part of the vowel sound. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
@@ -4058,6 +5166,41 @@ async function assertScrolls(page, where) {
     if (!await mission.locator('.verdict-good').count() || !(await tab.evaluate(() => window.ySpeech)).includes(sentence)) {
       fail('By Ear no longer plays or accepts the hoy sentence');
     } else pass('By Ear still plays and accepts the hoy sentence');
+    const hint = await mission.locator('.feedback .why').textContent();
+    if (!hint.includes('h is silent in hace and hoy, so hace starts with an a sound. In Mexico, c before e sounds like s.')) {
+      fail('By Ear does not identify the first sound in hace and the sound of c before e');
+    } else pass('By Ear distinguishes the first sound in hace from c before e');
+    const checkExplanationReachable = async (label) => {
+      const explanation = mission.locator('.feedback .why');
+      await explanation.scrollIntoViewIfNeeded();
+      const readable = await explanation.evaluate((el) => {
+        const frame = el.closest('.mission-body').getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const lines = [...range.getClientRects()];
+        return lines.length > 0 && lines.every((line) => line.left >= frame.left - 1 && line.right <= frame.right + 1 &&
+          line.top >= frame.top - 1 && line.bottom <= frame.bottom + 1);
+      });
+      if (!readable) fail(`${label} explanation is not fully reachable at 280×600`);
+    };
+    await checkExplanationReachable('the hace dictation');
+    const rain = 'Ya está lloviendo otra vez.';
+    for (const [guess, verdict] of [[rain, 'good'], ['Ya esta lloviendo otra vez', 'good'], ['Yaestá lloviendo otra vez.', 'bad']]) {
+      await openRegion();
+      await selectCard('ear', `dics:${rain}`);
+      await tab.locator('.stage-btn[data-mode="ear"]').click();
+      await mission.getByRole('button', { name: 'Play dictation', exact: true }).click();
+      if ((await tab.evaluate(() => window.ySpeech)).join('|') !== rain) fail('By Ear did not request the original rain sentence');
+      await answer.fill(guess);
+      await answer.press('Enter');
+      if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`By Ear does not grade ${guess} as ${verdict}`);
+      const rainHint = "It's raining again. — In speech, ya and está can sound joined. In writing, keep them as two words. The v in vez sounds like b.";
+      if (await mission.locator('.feedback .why').textContent() !== rainHint) {
+        fail('By Ear does not distinguish linked ya está from written spacing');
+      }
+      await checkExplanationReachable('the ya está dictation');
+    }
+    pass('By Ear checks spaced and joined forms of ya está');
     await context.close();
   }
 
@@ -4153,7 +5296,31 @@ async function assertScrolls(page, where) {
       const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: phrase, exact: true }) });
       if (await row.getByRole('cell', { name: mood, exact: true }).count() !== 1) fail(`the trigger table lost the ${mood} reading of ${phrase}`);
     }
+    const moodLink = tab.locator('.codex-body .lede').getByRole('button', { name: 'subjunctive', exact: true }).first();
+    await moodLink.press('Enter');
+    const moodDialog = tab.getByRole('dialog', { name: 'subjunctive', exact: true });
+    const moodExamples = await moodDialog.locator('.gloss-ex').textContent();
+    if (!(await moodDialog.locator('.gloss-what').textContent()).includes('reactions to facts') ||
+        !moodExamples.includes('Espero que venga — I hope he comes.') ||
+        !moodExamples.includes("Me alegra que estés aquí — I'm glad you're here.")) {
+      fail('the subjunctive glossary does not give both the hope and reaction examples');
+    } else pass('the subjunctive glossary explains reactions to facts');
+    const moodExample = moodDialog.locator('.gloss-ex');
+    await moodExample.scrollIntoViewIfNeeded();
+    if (!await moodExample.evaluate((el) => {
+      const frame = el.closest('.gloss-card').getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return rect.top >= Math.max(0, frame.top) - 1 && rect.bottom <= Math.min(innerHeight, frame.bottom) + 1;
+    })) fail('the subjunctive examples are not reachable at 280×360');
+    await tab.keyboard.press('Escape');
+    await moodDialog.waitFor({ state: 'hidden' });
+    if (!await moodLink.evaluate((el) => el === document.activeElement)) fail('closing the subjunctive glossary does not return keyboard focus');
     await tab.getByRole('button', { name: 'In the past', exact: true }).press('Enter');
+    const intro = await tab.locator('.codex-body .lede').textContent();
+    if (!intro.includes('trigger already calls for the subjunctive') || !intro.includes('quería que vinieras') ||
+        !intro.includes('A past main verb alone does not change the mood.')) {
+      fail('the past-tense introduction overstates when the imperfect subjunctive applies');
+    }
     const link = tab.getByRole('button', { name: 'trigger', exact: true });
     await link.press('Enter');
     const dialog = tab.getByRole('dialog', { name: 'trigger', exact: true });
@@ -4179,6 +5346,19 @@ async function assertScrolls(page, where) {
     await dialog.waitFor({ state: 'hidden' });
     if (!await link.evaluate((el) => el === document.activeElement)) fail('closing the trigger glossary does not return keyboard focus');
     await assertPageFixed(tab, 'the trigger glossary');
+    await tab.getByRole('button', { name: 'Where it turns up', exact: true }).press('Enter');
+    const past = tab.getByRole('row').filter({ has: tab.getByText('Quería que vinieras.', { exact: true }) });
+    const cells = await past.getByRole('cell').allTextContents();
+    if (cells[0] !== 'a subjunctive trigger in a past context' || !cells[1]?.includes('I wanted you to come.') ||
+        !cells[2]?.includes('the construction calls for the subjunctive and the clause is viewed from a past time') ||
+        !cells[2]?.includes('Sabía que vivías en Guadalajara still uses the indicative.')) {
+      fail('the past-trigger row does not distinguish subjunctive backshift from factual indicative');
+    } else pass('the past-trigger row separates subjunctive backshift from factual indicative');
+    await assertPageFixed(tab, 'the past-use table at 280×360');
+    await tab.getByRole('button', { name: 'The triggers', exact: true }).press('Enter');
+    const factual = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: 'sé que', exact: true }) });
+    if (await factual.getByRole('cell', { name: 'Indicative', exact: true }).count() !== 1) fail('sé que no longer shows Indicative');
+    else pass('the trigger table still lists sé que as Indicative');
     await context.close();
   }
 
@@ -4337,10 +5517,10 @@ async function assertScrolls(page, where) {
         window.activeLessonSpeech = utterance;
         window.lessonSpeech.push(utterance.text);
       };
-      window.finishLessonSpeech = () => {
+      window.finishLessonSpeech = (event = 'onend') => {
         const utterance = window.activeLessonSpeech;
         window.activeLessonSpeech = null;
-        utterance?.onend?.();
+        utterance?.[event]?.();
       };
       window.speechSynthesis.cancel = () => {
         window.activeLessonSpeech = null;
@@ -4469,23 +5649,34 @@ async function assertScrolls(page, where) {
 
     const ear = tab.locator('.stage-btn[data-mode="ear"]');
     const size = Number(await ear.locator('.stage-size').textContent());
-    await ear.click();
-    for (let i = 0; i < size; i++) {
-      await tab.getByRole('button', { name: "I don't know", exact: true }).click();
-      if (i + 1 < size) await tab.getByRole('button', { name: 'Next', exact: true }).click();
+    for (const state of ['active', 'onend', 'onerror']) {
+      await ear.click();
+      for (let i = 0; i < size; i++) {
+        await tab.getByRole('button', { name: "I don't know", exact: true }).click();
+        if (i + 1 < size) await tab.getByRole('button', { name: 'Next', exact: true }).click();
+      }
+      const beforeHearIt = await speech();
+      await tab.getByRole('button', { name: 'Hear it', exact: true }).click();
+      const replayed = await speech();
+      if (!replayed.active || replayed.requests !== beforeHearIt.requests + 1 || replayed.cancels !== beforeHearIt.cancels + 1) {
+        fail('Hear it does not replay the final dictation before results');
+      }
+      if (state !== 'active') await tab.evaluate((event) => window.finishLessonSpeech(event), state);
+      const beforeResults = await speech();
+      await tab.getByRole('button', { name: 'See results', exact: true }).click();
+      const back = tab.getByRole('button', { name: 'Back to El Oído', exact: true });
+      await back.waitFor();
+      const results = await speech();
+      if (results.active || results.requests !== beforeResults.requests || results.cancels !== beforeResults.cancels + Number(state === 'active')) {
+        fail(`opening results does not cancel only active lesson speech (${state})`);
+      } else pass(`opening results cancels only active lesson speech (${state})`);
+      await back.click();
+      await tab.waitForSelector('.region-screen');
+      const leftResults = await speech();
+      if (leftResults.active || leftResults.cancels !== beforeResults.cancels + Number(state === 'active')) {
+        fail(`leaving results requests an unexpected cancellation (${state})`);
+      }
     }
-    await play.click();
-    const beforeResults = await speech();
-    await tab.getByRole('button', { name: 'See results', exact: true }).click();
-    const back = tab.getByRole('button', { name: 'Back to El Oído', exact: true });
-    await back.waitFor();
-    const results = await speech();
-    if (!results.active || results.cancels !== beforeResults.cancels) fail('opening results changed lesson playback before exit');
-    await back.click();
-    await tab.waitForSelector('.region-screen');
-    const leftResults = await speech();
-    if (leftResults.active || leftResults.cancels !== results.cancels + 1) fail('leaving results did not cancel active lesson speech');
-    else pass('leaving mission results cancels active lesson speech');
 
     const originalViewport = tab.viewportSize();
     await tab.setViewportSize({ width: 280, height: 600 });
@@ -4528,11 +5719,29 @@ async function assertScrolls(page, where) {
       } else pass(`${label} requests its original audio`);
     }
     const beforeChapter = await speech();
-    await tab.getByRole('button', { name: 'Five vowels', exact: true }).click();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).press('Enter');
+    if (JSON.stringify(await speech()) !== JSON.stringify(beforeChapter)) fail('selecting the current chapter changed active audio');
+    await tab.getByRole('button', { name: 'Stress', exact: true }).press('Enter');
     const afterChapter = await speech();
-    if (afterChapter.active !== beforeChapter.active || afterChapter.cancels !== beforeChapter.cancels || afterChapter.requests !== beforeChapter.requests) {
-      fail('moving to another Codex chapter interrupted example audio');
-    } else pass('moving to another Codex chapter preserves example audio');
+    if (afterChapter.active || afterChapter.cancels !== beforeChapter.cancels + 1 || afterChapter.requests !== beforeChapter.requests) {
+      fail('changing Codex chapters did not stop the previous example exactly once');
+    } else pass('changing Codex chapters stops the previous example');
+    await tab.getByRole('button', { name: 'Five vowels', exact: true }).click();
+    if (JSON.stringify(await speech()) !== JSON.stringify(afterChapter)) fail('a chapter without owned audio changed the speech queue');
+    await tab.getByRole('button', { name: 'Play casa', exact: true }).click();
+    const beforeNext = await speech();
+    await tab.locator('.codex .screen-foot').getByRole('button', { name: /^Next/ }).press('Enter');
+    const afterNext = await speech();
+    if (afterNext.active || afterNext.cancels !== beforeNext.cancels + 1 || afterNext.requests !== beforeNext.requests) {
+      fail('the Codex footer Next did not stop the previous example exactly once');
+    }
+    await tab.getByRole('button', { name: 'Play h examples', exact: true }).click();
+    const beforeBack = await speech();
+    await tab.locator('.codex .screen-foot').getByRole('button', { name: /Back$/ }).press('Enter');
+    const afterBack = await speech();
+    if (afterBack.active || afterBack.cancels !== beforeBack.cancels + 1 || afterBack.requests !== beforeBack.requests) {
+      fail('the Codex footer Back did not stop the previous example exactly once');
+    } else pass('footer chapter controls stop the previous example');
     const casa = tab.getByRole('button', { name: 'Play casa', exact: true });
     if (await casa.count() !== 1) fail('Five vowels lost the Play casa name');
     const beforeCasa = await speech();
@@ -4561,6 +5770,8 @@ async function assertScrolls(page, where) {
     await tab.evaluate(() => window.speechSynthesis.speak(new SpeechSynthesisUtterance('unowned speech')));
     const unrelated = await speech();
     await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Stress', exact: true }).click();
+    if (JSON.stringify(await speech()) !== JSON.stringify(unrelated)) fail('a silent chapter switch changed unrelated speech');
     await exitCodex();
     await ear.click();
     await tab.getByRole('button', { name: 'Leave this mission', exact: true }).click();
@@ -4574,8 +5785,13 @@ async function assertScrolls(page, where) {
     await casa.click();
     await tab.evaluate(() => window.finishLessonSpeech());
     const ended = await speech();
+    await tab.getByRole('button', { name: 'Consonants', exact: true }).click();
+    if (JSON.stringify(await speech()) !== JSON.stringify(ended)) fail('a chapter switch canceled finished speech');
+    await tab.getByRole('button', { name: 'Play h examples', exact: true }).click();
+    await tab.evaluate(() => window.finishLessonSpeech());
+    const endedBeforeExit = await speech();
     await exitCodex();
-    if ((await speech()).cancels !== ended.cancels) fail('leaving the Codex canceled speech that had already finished');
+    if (JSON.stringify(await speech()) !== JSON.stringify(endedBeforeExit)) fail('leaving the Codex canceled speech that had already finished');
     else pass('leaving the Codex does not cancel finished speech');
 
     await tab.locator('.codex-link').click();
@@ -4595,6 +5811,8 @@ async function assertScrolls(page, where) {
     await noWebfont(context);
     const save = JSON.parse(UNLOCKED);
     save.game.today.key = '2026-12-08';
+    // This date draws ear4, flawless1, and boss1. Complete only ear4.
+    Object.assign(save.game.today, { ear: 4, flawless: 0, boss: 0 });
     save.game.streak = { count: 3, best: 3, last: '2026-12-07', freezes: 1 };
     save.reviews.new = { right: 1, wrong: 0 };
     save.reviews['1-3'] = { right: 15, wrong: 4 };
@@ -4607,27 +5825,6 @@ async function assertScrolls(page, where) {
     const tab = await context.newPage();
     await tab.clock.setFixedTime(Date.parse('2026-12-08T12:00:00Z'));
     await tab.goto(base + '/index.html');
-    const luminance = (color) => {
-      const rgb = /^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/.exec(color);
-      if (!rgb) throw new Error(`expected an opaque sRGB color, got ${color}`);
-      const [r, g, b] = rgb.slice(1).map((value) => {
-        const channel = Number(value) / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const contrast = (color, background) => {
-      const a = luminance(color), b = luminance(background);
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-    };
-    const onSolidBackground = (el) => {
-      for (let layer = el; layer; layer = layer.parentElement) {
-        const { backgroundColor, backgroundImage } = getComputedStyle(layer);
-        if (backgroundImage !== 'none') throw new Error('the text has a non-solid background');
-        if (backgroundColor !== 'rgba(0, 0, 0, 0)') return [getComputedStyle(el).color, backgroundColor];
-      }
-      throw new Error('the text has no opaque backing color');
-    };
     const hudChips = [
       ['due count', tab.locator('.hud-chip.due'), '2 due', '2 items due'],
       ['at-risk streak count', tab.locator('.hud-chip.streak[data-risk="true"]'), '🔥 3', '3 day streak'],
@@ -4646,8 +5843,135 @@ async function assertScrolls(page, where) {
       }
     }
     await assertPageFixed(tab, 'Ruta with both HUD counts at 280×600');
-    await tab.setViewportSize({ width: 390, height: 844 });
+    await tab.click('.map-cell:has(.node-label:text-is("La Calle")) .node');
+    const regionDue = tab.locator('.region-screen .meter-legend .due-flag');
+    if (await regionDue.textContent() !== '2 due') fail('the region mastery legend shows the wrong due count');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const [part, element] of [['number', regionDue.locator('b')], ['label', regionDue]]) {
+        const ratio = contrast(...await element.evaluate(onSolidBackground));
+        const result = `the region due ${part} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'La Calle region mastery legend at 280×600');
+    const answers = await tab.evaluate(() => Object.fromEntries(window.MX.mexicanismos.map((row) => [row.en, row.mx])));
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      await tab.getByRole('button', { name: /^Reconocimiento/ }).click();
+      const mission = tab.locator('.mission');
+      const chip = mission.locator('.stat-chip[data-hot]');
+      for (const count of [1, 2, 3]) {
+        const prompt = await mission.locator('.prompt').textContent();
+        if (!answers[prompt]) throw new Error(`missing La Calle answer for ${prompt}`);
+        const input = mission.getByRole('textbox', { name: 'Your answer' });
+        await input.fill(answers[prompt]);
+        await input.press('Enter');
+        if (count >= 2) {
+          const hot = count === 3;
+          if (await chip.textContent() !== `${count} in a row${hot ? ' ×2' : ''}` ||
+              await chip.getAttribute('data-hot') !== String(hot) ||
+              await mission.locator('.stat-chip.quiet').textContent() !== `${count} right`) {
+            fail(`the ${scheme} mission shows the wrong combo or score at ${count} correct answers`);
+          }
+          await chip.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+          const ratio = contrast(...await chip.evaluate(onSolidBackground));
+          const result = `the mission combo at ${count} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+          if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+          else pass(result);
+        }
+        if (count < 3) await mission.getByRole('button', { name: 'Next', exact: true }).click();
+      }
+      await assertPageFixed(tab, `La Calle with a hot combo in ${scheme} at 280×600`);
+      await mission.getByRole('button', { name: 'Leave this mission', exact: true }).click();
+    }
+    // Finish a real Recon from Level 1 to test the result status.
+    const recon = tab.locator('.stage-btn[data-mode="plain"]');
+    const size = Number(await recon.locator('.stage-size').textContent());
+    await recon.click();
+    const reconMission = tab.locator('.mission.mode-plain');
+    for (let i = 0; i < size; i++) {
+      const prompt = await reconMission.locator('.prompt').textContent();
+      if (!answers[prompt]) throw new Error(`missing La Calle answer for ${prompt}`);
+      const input = reconMission.getByRole('textbox', { name: 'Your answer' });
+      await input.fill(answers[prompt]);
+      await input.press('Enter');
+      if (!await reconMission.locator('.verdict-good').count()) fail('the level-up fixture did not grade a correct answer');
+      await reconMission.getByRole('button', { name: i + 1 < size ? 'Next' : 'See results', exact: true }).click();
+    }
+    const levelUp = tab.locator('.result-screen').getByRole('status').filter({ hasText: /^Level 2 — Turista$/ });
+    if (await levelUp.count() !== 1) fail('a full correct Recon does not announce Level 2 and its title');
+    else {
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        for (const [part, element] of [['level', levelUp], ['title', levelUp.locator('b')]]) {
+          const ratio = contrast(...await element.evaluate(onSolidBackground));
+          const result = `the level-up ${part} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+          if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+          else pass(result);
+        }
+      }
+      await assertCardFits(tab, 'Recon results with a level-up at 280×600');
+    }
+    // Restore the fixed progress snapshot before checking Today.
+    await tab.reload();
+    await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const [done, label, count] of [['true', '4/4', 1], ['false', '0/1', 2]]) {
+        const numbers = tab.locator(`.quest[data-done="${done}"] .quest-n`);
+        const counts = await numbers.allTextContents();
+        if (counts.length !== count || counts.some((text) => text !== label)) {
+          fail(`Today shows the wrong quest counts for data-done=${done}`);
+          continue;
+        }
+        const colors = await Promise.all((await numbers.all()).map((number) => number.evaluate(onSolidBackground)));
+        const ratio = Math.min(...colors.map(([color, background]) => contrast(color, background)));
+        const result = `Today quest progress ${label} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    const rankNames = tab.locator('.ranks .rank-key');
+    const originalRanks = ['burnished', 'mature', 'solid', 'learning', 'shaky', 'unmet'];
+    if (JSON.stringify(await rankNames.allTextContents()) !== JSON.stringify(originalRanks)) fail('Today shows the wrong mastery rank names or order');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const rank of await rankNames.all()) {
+        await rank.scrollIntoViewIfNeeded();
+        const ratio = contrast(...await rank.evaluate(onSolidBackground));
+        const result = `Today mastery rank ${await rank.textContent()} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'Today with quest counts and mastery rank names at 280×600');
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
     await tab.click('.map-cell:has(.node-label:text-is("Los Cimientos")) .node');
+    const enabledSizes = tab.locator('.stage-btn:not(:disabled) .stage-size');
+    const lockedSizes = tab.locator('.stage-btn:disabled .stage-size');
+    if ((await enabledSizes.allTextContents()).join(',') !== '6,8,14' || (await lockedSizes.allTextContents()).join(',') !== '10') {
+      fail('Los Cimientos does not show the original enabled and locked mission counts');
+    }
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const size of await enabledSizes.all()) {
+        await size.scrollIntoViewIfNeeded();
+        const ratio = contrast(...await size.evaluate(onSolidBackground));
+        const result = `Los Cimientos ${await size.textContent()}-card mission count has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
+      }
+    }
+    await assertPageFixed(tab, 'Los Cimientos mission counts at 280×600');
+    await tab.setViewportSize({ width: 390, height: 844 });
     await tab.click('.codex-link');
     await tab.getByRole('button', { name: 'Suffix map', exact: true }).click();
     for (const [screen, selector, requiredHeader] of [
@@ -4680,6 +6004,22 @@ async function assertScrolls(page, where) {
             else pass(result);
           }
         }
+      }
+    }
+    await tab.click('.dock-btn[aria-label^="Ruta"]');
+    await tab.click('.map-cell:has(.node-label:text-is("El Oído")) .node');
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'The letter x', exact: true }).click();
+    const sounds = tab.locator('.codex-body .pill-acc');
+    if ((await sounds.allTextContents()).join(', ') !== 'h, ks, s, sh') fail('The letter x has the wrong sound labels');
+    for (const scheme of ['light', 'dark']) {
+      await tab.emulateMedia({ colorScheme: scheme });
+      await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+      for (const sound of await sounds.all()) {
+        const ratio = contrast(...await sound.evaluate(onSolidBackground));
+        const result = `The letter x label ${await sound.textContent()} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+        if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+        else pass(result);
       }
     }
     await tab.click('.dock-btn[aria-label^="Ruta"]');
@@ -4762,9 +6102,9 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* Follow system color changes until the learner selects a manual theme. */
+  /* System and explicit theme choices remain distinct across media changes and reload. */
   {
-    const context = await browser.newContext({ colorScheme: 'light' });
+    const context = await browser.newContext({ colorScheme: 'light', viewport: { width: 280, height: 600 } });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const tab = await context.newPage();
@@ -4779,23 +6119,72 @@ async function assertScrolls(page, where) {
     if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:theme') !== null)) fail('following the system wrote a manual theme');
     else pass('the app follows system theme changes without saving an override');
 
-    await tab.click('.dock-btn[aria-label^="Lab"]');
-    await tab.getByRole('button', { name: 'Dark', exact: true, pressed: true }).click();
-    await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'light');
-    await tab.evaluate(() => {
-      window.themeMediaChanges = 0;
-      matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.themeMediaChanges++);
-    });
-    for (const [scheme, count] of [['light', 1], ['dark', 2]]) {
-      await tab.emulateMedia({ colorScheme: scheme });
-      await tab.waitForFunction((expected) => window.themeMediaChanges === expected, count);
-      await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-      if (await theme.getAttribute('data-theme') !== 'light') fail('a system theme change overrode the manual theme');
+    const openLab = () => tab.click('.dock-btn[aria-label^="Lab"]');
+    const choice = tab.getByRole('combobox', { name: 'Theme', exact: true });
+    await openLab();
+    if (!await choice.count()) fail('Lab has no theme choice that can restore System');
+    else {
+      if (await choice.inputValue() !== 'system' || (await choice.getByRole('option').allTextContents()).join('|') !== 'System|Light|Dark') {
+        fail('the theme picker does not expose the current System choice and both manual choices');
+      }
+      const savedProgress = await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress'));
+      await choice.selectOption('light');
+      await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'light');
+      await tab.evaluate(() => {
+        window.themeMediaChanges = 0;
+        matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => window.themeMediaChanges++);
+      });
+      for (const [scheme, count] of [['light', 1], ['dark', 2]]) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.waitForFunction((expected) => window.themeMediaChanges === expected, count);
+        await tab.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        if (await theme.getAttribute('data-theme') !== 'light') fail('a system theme change overrode the manual theme');
+      }
+      await tab.reload();
+      await tab.waitForSelector('.map-screen');
+      if (await theme.getAttribute('data-theme') !== 'light') fail('the saved light theme did not survive reload with a dark system theme');
+      else pass('a manual theme overrides system changes and survives reload');
+
+      await openLab();
+      await choice.selectOption('dark');
+      await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'dark');
+      await tab.emulateMedia({ colorScheme: 'light' });
+      await tab.waitForFunction(() => !matchMedia('(prefers-color-scheme: dark)').matches);
+      if (await theme.getAttribute('data-theme') !== 'dark') fail('the explicit Dark choice did not override the system');
+      await tab.evaluate(() => localStorage.setItem('mx-pwa:mx-shortcuts:theme', 'dark'));
+      await choice.press('Home');
+      await tab.waitForFunction(() => localStorage.getItem('mx-pwa:mx:theme') === 'system');
+      await tab.waitForSelector('.app[data-theme="light"]');
+      if (await choice.inputValue() !== 'system' || !await choice.evaluate((el) => el === document.activeElement)) {
+        fail('keyboard selection did not restore System and keep focus in the theme picker');
+      }
+      for (const scheme of ['dark', 'light']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.waitForSelector(`.app[data-theme="${scheme}"]`);
+        if (await choice.inputValue() !== 'system') fail('a media change changed the selected theme preference');
+      }
+      await choice.scrollIntoViewIfNeeded();
+      const choicesFit = await choice.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const frame = el.closest('.scroll-box').getBoundingClientRect();
+        return rect.left >= frame.left - 1 && rect.right <= frame.right + 1 &&
+          rect.top >= frame.top - 1 && rect.bottom <= frame.bottom + 1;
+      });
+      if (!choicesFit) fail('the theme picker does not fit at 280×600');
+      await assertPageFixed(tab, 'the Lab theme picker at 280×600');
+      if (await tab.evaluate(() => localStorage.getItem('mx-pwa:mx:progress')) !== savedProgress ||
+          await tab.evaluate(() => localStorage.getItem('mx-pwa:mx-shortcuts:theme')) !== 'dark') {
+        fail('changing theme modified progress or the legacy theme key');
+      }
+      await tab.reload();
+      await tab.waitForSelector('.map-screen');
+      if (await theme.getAttribute('data-theme') !== 'light') fail('the legacy manual theme displaced System on reload');
+      await tab.emulateMedia({ colorScheme: 'dark' });
+      await tab.waitForSelector('.app[data-theme="dark"]');
+      await openLab();
+      if (await choice.inputValue() !== 'system') fail('restored System did not survive reload');
+      else pass('System follows media again and survives reload without reviving the legacy choice');
     }
-    await tab.reload();
-    await tab.waitForSelector('.map-screen');
-    if (await theme.getAttribute('data-theme') !== 'light') fail('the saved light theme did not survive reload with a dark system theme');
-    else pass('a manual theme overrides system changes and survives reload');
 
     await tab.evaluate(() => {
       localStorage.setItem('mx-pwa:mx:theme', 'invalid');

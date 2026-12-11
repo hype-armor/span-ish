@@ -87,8 +87,7 @@ const VOICE = typeof window !== "undefined" && "speechSynthesis" in window;
  * recorded, a miss becomes due for review. It can be drawn again without
  * waiting, but the next round does not have to include it.
  */
-export function Mission({ region, stage, progress, onFinish, onExit, motion, canvasRef }) {
-  const speak = useSpeech({ cancelOnUnmount: true });
+export function Mission({ region, stage, focusQuestion, progress, onFinish, onExit, onResultsExit, motion, canvasRef }) {
   const mode = stage.mode;
   const { active: glossOpen } = useGlossary();
 
@@ -102,6 +101,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
 
   const [round, setRound] = useState(freshRound);
   const [index, setIndex] = useState(0);
+  const firstRound = useRef(round);
+  const entryQuestion = focusQuestion && index === 0 && round === firstRound.current;
   const [verdict, setVerdict] = useState("open"); // open | right | wrong
   const [gaveUp, setGaveUp] = useState(false);
   const [typed, setTyped] = useState("");
@@ -112,10 +113,12 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
   const [hearts, setHearts] = useState(HEARTS[mode] || 0);
   const [flash, setFlash] = useState(null); // a damage number, briefly
   const [outcome, setOutcome] = useState(null);
+  const speak = useSpeech({ cancelOnUnmount: true, cancelWhen: !!outcome });
 
   const inputRef = useRef(null);
   const pendingCaret = useRef(null);
   const bodyRef = useRef(null);
+  const questionRef = useRef(null);
   const feedbackRef = useRef(null);
   const finished = useRef(false);
   const settled = useRef(false);
@@ -249,12 +252,16 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
     setOutcome(null);
   };
 
-  /* Skip the very first run: autoplaying audio and stealing focus the moment
-     a mission opens is hostile. */
+  /* Never autoplay or focus the answer field when a mission first opens.
+     On non-pointer Recon entry, hand focus to the question instead. */
   const started = useRef(false);
   useEffect(() => {
     if (!card || outcome) return;
-    if (!started.current) { started.current = true; return; }
+    if (!started.current) {
+      started.current = true;
+      if (focusQuestion) questionRef.current?.focus({ preventScroll: true });
+      return;
+    }
     if (card.listen) speak(card.audio);
     if (card.kind === "type" && inputRef.current) {
       inputRef.current.focus({ preventScroll: true });
@@ -267,7 +274,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
          at the new question rather than leaving it stranded. */
       bodyRef.current.focus({ preventScroll: true });
     }
-  }, [index, card, speak, outcome]);
+  }, [index, card, speak, outcome, focusQuestion]);
 
   /* Number keys pick an option; Enter or Space moves on. Ignored while the
      caret is in a field, and while a button already has focus so that Enter
@@ -350,7 +357,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
         stage={stage}
         outcome={outcome}
         onRestart={restart}
-        onExit={onExit}
+        onExit={onResultsExit}
         motion={motion}
         canvasRef={canvasRef}
       />
@@ -364,6 +371,10 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
     if (Array.isArray(card.a)) spellingCue = variantSpellingCue(typed, card.a);
     else if (writtenSpelling(typed) !== writtenSpelling(card.canon)) spellingCue = card.canon;
   }
+  const feedbackExample = verdict === "right" && typed
+    ? card.feedbackExamples?.find(({ forms }) => matches(typed, forms, card.strict))?.word
+    : undefined;
+  const feedbackAudio = feedbackExample ?? card.audio;
   const hasBlank = card.q && card.q.indexOf(BLANK) >= 0;
   const ambush = mode === "ambush" && card.kind === "mc" && card.opts.length === 2;
   const forge = mode === "forge" ? forgeParts(card) : null;
@@ -397,7 +408,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
             </span>
             <div className="hearts" aria-label={`${hearts} lives left`}>
               {Array.from({ length: HEARTS.boss }, (_, i) => (
-                <span key={i} className="heart" data-on={i < hearts} aria-hidden="true">♥</span>
+                <span key={i} className="heart" data-on={i < hearts} aria-hidden="true">{i < hearts ? "♥" : "♡"}</span>
               ))}
             </div>
           </div>
@@ -427,7 +438,8 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
             <div className="tags">{statusPill(card, history)}</div>
 
             {card.listen ? (
-              <div className="listen">
+              <div className="listen" ref={questionRef} tabIndex={entryQuestion ? -1 : undefined}
+                role={entryQuestion ? "group" : undefined} aria-labelledby={entryQuestion ? "mission-prompt-sub" : undefined}>
                 <button
                   className={"speak speak-xl" + (answered ? "" : " pulsing")}
                   onClick={() => speak(card.audio)}
@@ -454,7 +466,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                 </div>
               </div>
             ) : (
-              <div className={"prompt" + (hasBlank ? " mono" : "")}>
+              <div className={"prompt" + (hasBlank ? " mono" : "")} ref={questionRef} tabIndex={entryQuestion ? -1 : undefined}>
                 {hasBlank
                   ? card.q.split(BLANK).map((part, i, all) => (
                       <React.Fragment key={i}>
@@ -466,7 +478,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
               </div>
             )}
 
-            <p className="prompt-sub" style={card.listen ? { textAlign: "center" } : undefined}>
+            <p className="prompt-sub" id={card.listen && entryQuestion ? "mission-prompt-sub" : undefined} style={card.listen ? { textAlign: "center" } : undefined}>
               <Glossed>{card.sub}</Glossed>
             </p>
 
@@ -543,14 +555,17 @@ export function Mission({ region, stage, progress, onFinish, onExit, motion, can
                       <span className="mono">{card.canon || card.a}</span>
                     )}
                   </span>
-                  {card.audio && (hasSpeechSynthesis() ? (
-                    <button className="speak" onClick={() => speak(card.audio)} aria-label="Hear it">▶</button>
+                  {feedbackAudio && (hasSpeechSynthesis() ? (
+                    <button className="speak" onClick={() => speak(feedbackAudio)} aria-label="Hear it">▶</button>
                   ) : (
                     <span className="feedback-audio-note">Audio unavailable.</span>
                   ))}
                 </div>
 
-                <div className="why"><Glossed>{card.why}</Glossed></div>
+                <div className="why">
+                  <Glossed>{card.why}</Glossed>
+                  {feedbackExample && <> Example: <span className="mono">{feedbackExample}</span>.</>}
+                </div>
 
                 <div className="sched">
                   {verdict === "right"
@@ -641,9 +656,10 @@ function Clock({ limit, paused, onExpire }) {
  * The answer on its own is often not an identity: a gender card's answer is
  * "el" or "la", and a list of those tells you nothing about which nouns you
  * missed. Where the prompt is short enough to fit on a chip, it goes in front
- * of the answer; a sentence prompt is too long, but its answer — a verb form —
- * identifies the card by itself. */
+ * of the answer. For a long prompt, use the answer unless the card has a
+ * short explicit label that distinguishes it from another question. */
 function labelFor(card) {
+  if (card.resultsLabel) return card.resultsLabel;
   const answer = card.canon || (Array.isArray(card.a) ? card.a[0] : card.a);
   const prompt = String(card.q || "").replace(/⌷/g, "___").trim();
   if (card.kind === "mc" && prompt && prompt.length <= 20) return `${prompt} → ${answer}`;

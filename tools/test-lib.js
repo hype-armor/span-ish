@@ -516,6 +516,23 @@ const srs = load("src/lib/srs.js");
     check("a quest reads its counter off the day", [quest.have, quest.done, quest.fraction], [12, true, 1]);
   }
 
+  for (const [day, target] of [[2, 12], [5, 25]]) {
+    const now = new Date(2026, 11, day, 12).getTime();
+    const quest = g.questsFor(g.dayKey(now)).find((q) => q.id === `due${target}`);
+    check(`the ${target}-card quest names new and due cards`, [quest.track, quest.target, quest.text],
+      ["due", target, `Answer ${target} new or due cards correctly`]);
+    const game = g.freshGame(now);
+    game.today.due = target - 1;
+    for (const [right, wasDue, count] of [[true, true, target], [false, true, target - 1], [true, false, target - 1]]) {
+      const result = g.recordMission(game, {
+        answers: [{ id: "example", right, wasDue }], mode: "plain", region: "rules", stage: "recon", now,
+      });
+      const progress = g.questProgress(result.game, quest);
+      check(`the ${target}-card quest counts qualifying correct answers only (right=${right}, eligible=${wasDue})`,
+        [progress.have, progress.done], [count, count === target]);
+    }
+  }
+
   {
     const now = new Date(2026, 11, 8, 12).getTime();
     const quest = g.questsFor(g.dayKey(now)).find((q) => q.id === "ear4");
@@ -539,6 +556,22 @@ const srs = load("src/lib/srs.js");
     check("nothing overdue needs at least 41 distinct cards", clean(40, 0), []);
     check("a due card still blocks the badge at 41 cards", clean(41, 1), []);
     check("41 cards with none due earns nothing overdue", clean(41, 0), ["clean"]);
+
+    for (const [threshold, id] of [[7, "week"], [30, "month"]]) {
+      const now = at("2025-07-02");
+      const game = g.freshGame(now);
+      game.streak = { count: threshold - 1, best: threshold - 1, last: "2025-07-01", freezes: 1 };
+      game.today.due = 14;
+      game.badges = threshold === 7 ? ["first"] : ["first", "week"];
+      const withDue = { ...snapshot, met: 41, due: 1 };
+      check(`${id} is not awarded before the goal`, g.awardBadges(game, { ...withDue, streak: game.streak.count }).won, []);
+      const { game: finished } = g.recordMission(game, {
+        answers: [{ id: "rul:ve:test", right: true, wasDue: true }], mode: "plain", region: "rules", stage: "recon", now,
+      });
+      check(`the daily goal advances the streak to ${threshold}`, [finished.today.goalMet, finished.streak.count], [true, threshold]);
+      const awarded = g.awardBadges(finished, { ...withDue, streak: finished.streak.count });
+      check(`${id} is earned and named as a streak while another card is due`, awarded.won.map((b) => [b.id, b.text]), [[id, `${threshold}-day streak`]]);
+    }
   }
 
   /* --- reading a save written by an older version --- */

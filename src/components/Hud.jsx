@@ -6,6 +6,8 @@ import { levelProgress, titleFor, streakStatus, DAILY_GOAL } from "../lib/game.j
  * display that needs reading is a second screen. */
 export function Hud({ game, points, summary }) {
   const level = levelProgress(points);
+  const levelPoints = level.points - level.floor;
+  const levelGoal = level.ceiling - level.floor;
   const streak = streakStatus(game, Date.now());
   const day = game.today;
   const goalCount = Math.max(0, Math.min(day.due, DAILY_GOAL));
@@ -14,8 +16,16 @@ export function Hud({ game, points, summary }) {
   return (
     <header className="hud">
       <div className="hud-level" title={titleFor(level.level)}>
-        <span className="hud-lv">{level.level}</span>
-        <span className="hud-lv-bar"><i style={{ width: level.fraction * 100 + "%" }} /></span>
+        <span className="hud-lv" aria-hidden="true">{level.level}</span>
+        <span
+          className="hud-lv-bar"
+          role="progressbar"
+          aria-label={`Level ${level.level}: mastery points toward level ${level.level + 1}`}
+          aria-valuemin={0}
+          aria-valuemax={levelGoal}
+          aria-valuenow={levelPoints}
+          aria-valuetext={`${levelPoints} of ${levelGoal} mastery points`}
+        ><i style={{ width: level.fraction * 100 + "%" }} /></span>
       </div>
 
       <div

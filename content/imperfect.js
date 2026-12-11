@@ -1,7 +1,7 @@
 /* The imperfect, and choosing between it and the preterite
 
    Forming the imperfect is the easiest thing in Spanish: two sets of endings
-   and exactly three irregular verbs. Choosing between it and the preterite is
+   and three irregular patterns. Choosing between it and the preterite is
    the hard part, and it is not about how long ago something happened — it is
    about whether you are reporting a finished event or describing the state of
    the world around one.
@@ -25,7 +25,7 @@ window.MX.imperfectEndings = [
   },
 ];
 
-/* The entire list of irregulars. There is no fourth. */
+/* The three verbs that show the irregular patterns. */
 window.MX.imperfectIrregular = [
   { v: "ser", f: "era, eras, era, éramos, eran", n: "Era mi maestro. The most used verb in the tense." },
   { v: "ir", f: "iba, ibas, iba, íbamos, iban", n: "Iba al mercado cada sábado." },
@@ -50,6 +50,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "siempre-bici", cue: "siempre", mood: "imp",
+    why: "Iba uses the imperfect to describe a childhood routine: riding to school by bike.",
     sents: [{ s: "De niño siempre ___ en bicicleta a la escuela.", pret: "fui", imp: "iba", t: "As a kid I always rode my bike to school." }],
   },
   {
@@ -62,6 +63,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "cuando-nino", cue: "the fear was already there when the puppy arrived", mood: "imp",
+    resultsLabel: "tenía miedo",
     sents: [{ s: "De niño, ya ___ mucho miedo a los perros cuando llegó el cachorro.", pret: "tuve", imp: "tenía", t: "As a kid, I was already very afraid of dogs when the puppy arrived." }],
   },
   {
@@ -70,6 +72,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "todos-los-dias", cue: "todos los días", mood: "imp",
+    why: "Leía uses the imperfect to describe a past routine: reading the newspaper every day.",
     sents: [{ s: "Mi abuelo ___ el periódico todos los días.", pret: "leyó", imp: "leía", t: "My grandfather read the newspaper every day." }],
   },
   {
@@ -82,10 +85,11 @@ window.MX.aspectContrasts = [
   },
   {
     id: "interrupcion", cue: "the interruption", mood: "pret",
-    sents: [{ s: "Alguien ___ la puerta mientras yo cocinaba.", pret: "tocó", imp: "tocaba", t: "Someone knocked at the door while I was cooking." }],
+    sents: [{ s: "Mientras yo cocinaba, alguien ___ la puerta una sola vez y se fue.", pret: "tocó", imp: "tocaba", t: "While I was cooking, someone knocked on the door just once and left." }],
   },
   {
     id: "la-edad", cue: "age in the past", mood: "imp",
+    resultsLabel: "tenía 20 años",
     sents: [{ s: "___ veinte años cuando se casó.", pret: "tuvo", imp: "tenía", t: "She was twenty when she got married." }],
   },
   {
@@ -94,10 +98,13 @@ window.MX.aspectContrasts = [
   },
   {
     id: "empezo", cue: "a clear starting point", mood: "pret",
+    sub: "Actual start, not the scheduled time. Preterite or imperfect?",
+    why: "Use the preterite because the sentence reports when the movie actually began. If it described the schedule, empezaba could fit.",
     sents: [{ s: "La película ___ a las ocho.", pret: "empezó", imp: "empezaba", t: "The movie started at eight." }],
   },
   {
     id: "generalmente", cue: "generalmente", mood: "imp",
+    why: "Comprábamos uses the imperfect to describe a past routine: usually shopping at the market.",
     sents: [{ s: "Generalmente ___ en el mercado.", pret: "compramos", imp: "comprábamos", t: "We generally shopped at the market." }],
   },
 ];
@@ -130,10 +137,10 @@ window.MX.ruleImperfect = [
   },
   {
     q: "Irregular verbs in the imperfect",
-    sub: "How many are there?",
+    sub: "Which verbs show the irregular patterns?",
     a: "Three: ser, ir, ver",
     opts: ["Three: ser, ir, ver", "The same fifteen as the preterite", "None at all", "Around thirty"],
-    why: "era, iba, veía. Every other verb in the language is regular here.",
+    why: "Ser, ir, and ver show the three patterns: era, iba, veía. Prever follows ver: prever → preveía.",
   },
   {
     q: "A habit: every day, always, as a child",

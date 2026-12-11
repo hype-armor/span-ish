@@ -67,7 +67,7 @@ window.MX.ruleVerbEndings = [
     why: "comer → comiendo; vivir → viviendo. The verb ir is an exception: ir → yendo.",
   },
   { q: "Past participle of an -ar verb", a: "-ado", why: "hablado. He hablado con ella." },
-  { q: "Past participle of an -er or -ir verb", a: "-ido", why: "comido, vivido." }
+  { key: "Past participle of an -er or -ir verb", q: "Regular past participle ending for -er and -ir verbs", a: "-ido", why: "Regular: comido, vivido. Irregular example: escribir → escrito." }
 ];
 
 window.MX.ruleFacts = [
@@ -110,7 +110,7 @@ window.MX.ruleSubjunctive = [
       "Take the nosotros form and drop -mos",
       "Take the infinitive and add the future endings"
     ],
-    why: "tengo → teng- → tenga. Any irregularity in the yo form is carried along for free."
+    why: "This is a useful starting point: tengo → teng- → tenga. Stem changes can vary by person: yo pueda, but nosotros podamos."
   },
   {
     q: "-ar verbs in the present subjunctive",

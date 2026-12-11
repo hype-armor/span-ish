@@ -35,10 +35,10 @@ const EMPTY = { scores: {}, items: {}, reviews: {}, game: null };
  * the document it is. components/Scroll.jsx is the second kind. */
 export function App() {
   const [progress, setProgress] = useState(EMPTY);
-  const [manualTheme, setManualTheme] = useState(null);
+  const [themePreference, setThemePreference] = useState("system");
   const [systemTheme, setSystemTheme] = useState("light");
   const [systemQuiet, setSystemQuiet] = useState(false);
-  const theme = manualTheme ?? systemTheme;
+  const theme = themePreference === "system" ? systemTheme : themePreference;
   const [loaded, setLoaded] = useState(false);
   const [view, setView] = useState({ at: "map" });
 
@@ -77,8 +77,8 @@ export function App() {
      writing the empty starting state over real history. */
   useEffect(() => {
     (async () => {
-      const savedTheme = await readFirst(THEME_KEYS, (value) => value === "light" || value === "dark");
-      setManualTheme(savedTheme);
+      const savedTheme = await readFirst(THEME_KEYS, (value) => value === "system" || value === "light" || value === "dark");
+      setThemePreference(savedTheme ?? "system");
 
       const savedProgress = await readFirst(PROGRESS_KEYS);
       let next = normalise(savedProgress ? safeParse(savedProgress) : null);
@@ -114,11 +114,11 @@ export function App() {
 
   const persist = useCallback((next) => setProgress(normalise(next)), []);
 
-  const toggleTheme = async () => {
-    const next = theme === "dark" ? "light" : "dark";
-    setManualTheme(next);
+  const chooseTheme = async (next) => {
+    setThemePreference(next);
     try {
-      await window.storage.set("mx:theme", next);
+      // An explicit System choice must also override a saved legacy theme.
+      await window.storage.set(THEME_KEYS[0], next);
     } catch {
       /* the theme is not worth failing over */
     }
@@ -260,6 +260,7 @@ export function App() {
               game={game}
               progress={progress}
               now={now}
+              focusRegion={view.focusRegion}
               onRegion={(r) => setView({ at: "region", region: r.id })}
             />
           )}
@@ -270,9 +271,12 @@ export function App() {
               game={game}
               progress={progress}
               focusCodex={view.focusCodex}
-              onStage={(stage) => setView({ at: "mission", region: region.id, stage: stage.id })}
+              focusStage={view.focusStage}
+              onStage={(stage, nonPointer) => setView({
+                at: "mission", region: region.id, stage: stage.id, focusQuestion: stage.id === "recon" && nonPointer,
+              })}
               onCodex={() => setView({ at: "codex", region: region.id })}
-              onBack={() => setView({ at: "map" })}
+              onBack={() => setView({ at: "map", focusRegion: region.id })}
             />
           )}
 
@@ -288,11 +292,13 @@ export function App() {
               key={region.id + ":" + view.stage}
               region={region}
               stage={stagesFor(region).find((s) => s.id === view.stage)}
+              focusQuestion={view.focusQuestion}
               progress={progress}
               motion={motion}
               canvasRef={canvasRef}
               onFinish={finishMission}
               onExit={() => setView({ at: "region", region: region.id })}
+              onResultsExit={() => setView({ at: "region", region: region.id, focusStage: view.stage })}
             />
           )}
 
@@ -304,8 +310,8 @@ export function App() {
             <LabScreen
               progress={progress}
               persist={persist}
-              theme={theme}
-              onTheme={toggleTheme}
+              themePreference={themePreference}
+              onTheme={chooseTheme}
               settings={game.settings}
               onSettings={setSettings}
             />

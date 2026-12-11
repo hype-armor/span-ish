@@ -49,7 +49,7 @@ window.MX.sentenceDictation = [
   {
     s: "Ya está lloviendo otra vez.",
     t: "It's raining again.",
-    hint: "Ya está runs into one word, and v sounds like b",
+    hint: "In speech, ya and está can sound joined. In writing, keep them as two words. The v in vez sounds like b",
   },
   {
     s: "Necesito cambiar dinero.",
@@ -74,7 +74,7 @@ window.MX.sentenceDictation = [
   {
     s: "Hace mucho calor hoy, ¿verdad?",
     t: "It's very hot today, isn't it?",
-    hint: "Two silent h's, and hace opens with a c that is not a k",
+    hint: "The h is silent in hace and hoy, so hace starts with an a sound. In Mexico, c before e sounds like s",
   },
   {
     s: "Mi carro no quiso arrancar esta mañana.",

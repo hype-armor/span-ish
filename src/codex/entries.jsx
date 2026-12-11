@@ -245,9 +245,10 @@ export const CODEX = {
       Body: ({ speak }) => (
         <>
           <Lede>
-            One recipe covers nearly everything: take the yo form, drop the -o, flip the vowel — -ar
-            verbs take e, -er and -ir verbs take a. Whatever irregularity the yo form carries comes
-            along for free. Six verbs refuse the recipe outright, and those are the ones to memorize.
+            A useful starting point: take the present yo form, drop the -o, and flip the vowel — -ar
+            verbs take e, -er and -ir verbs take a. For example, tengo → teng- → tenga. Do not copy
+            every stem change into every form: poder gives yo pueda but nosotros podamos.
+            Memorize the six irregular verbs below.
           </Lede>
           <Table head={["Verb", "Subjunctive", "Why"]}>
             {ruleSubjunctiveForms.map((r) => (
@@ -398,7 +399,7 @@ export const CODEX = {
                 <div className="row-flex" style={{ justifyContent: "space-between" }}>
                   <span className="card-k mono" style={{ fontSize: 14 }}>{x.w}</span>
                   <span className="row-flex">
-                    <span className="pill pill-acc">{x.s}</span>
+                    <span className="pill pill-acc x-sound-label">{x.s}</span>
                     <Speak text={x.ex} speak={speak} label={"Play " + x.ex} />
                   </span>
                 </div>
@@ -588,7 +589,7 @@ export const CODEX = {
         <>
           <Lede>
             The imperfect is the easiest tense in the language to form: two sets of endings and
-            exactly three irregular verbs. Choosing between it and the preterite is the part worth
+            three irregular patterns. Choosing between it and the preterite is the part worth
             practising, and it has nothing to do with how long ago something happened.
           </Lede>
           <Table head={["Verbs", "Endings", "Example"]}>
@@ -605,13 +606,13 @@ export const CODEX = {
     },
     {
       id: "imperfect-irregular",
-      short: "Its three irregulars",
-      title: "Every irregular verb in the tense",
+      short: "Irregular patterns",
+      title: "Three irregular imperfect patterns",
       Body: () => (
         <>
           <Lede>
-            Three. That is the whole list, in the whole tense — which is why the imperfect is the
-            easiest thing in the language to form and the hardest to choose.
+            Ser, ir, and ver show the three irregular patterns in the imperfect. Other verbs can
+            follow the same patterns: prever → preveía follows ver → veía.
           </Lede>
           <Cards cols={3}>
             {imperfectIrregular.map((v) => (
@@ -674,12 +675,12 @@ export const CODEX = {
             </tr>
             <tr>
               <td className="key">conocer</td>
-              <td><b>conocí</b> — met</td>
-              <td className="dim">conocía — knew of</td>
+              <td><b>Conocí</b> a Ana en 2019. — I met Ana in 2019.</td>
+              <td className="dim"><b>Conocía</b> bien a Ana. — I knew Ana well.</td>
             </tr>
             <tr>
               <td className="key">querer</td>
-              <td><b>quiso</b> — tried to · <b>no quiso</b> — refused</td>
+              <td><b>quiso</b> — wanted; the context can suggest an attempt · <b>no quiso</b> — didn’t want to; can mean refused</td>
               <td className="dim">quería — wanted</td>
             </tr>
             <tr>
@@ -761,9 +762,9 @@ export const CODEX = {
       Body: () => (
         <>
           <Lede>
-            Everything above is the present subjunctive. Move the main verb into the past and the
-            subjunctive has to follow: <em>quiero que vengas</em> becomes <em>quería que
-            vinieras</em>. The trigger list does not change — only the form does.
+            If a trigger already calls for the subjunctive and the clause is viewed from a past
+            time, the imperfect subjunctive is common: <em>quiero que vengas</em> becomes <em>quería que vinieras</em>.
+            A past main verb alone does not change the mood.
           </Lede>
           <Card className="edge">
             <div className="card-k">You already know how to build it</div>
