@@ -457,8 +457,9 @@ body {
   transition: width .45s cubic-bezier(.2,.8,.3,1);
 }
 .hearts { display: flex; gap: 3px; flex: none; }
-.heart { font-size: 13px; color: var(--line); line-height: 1; }
+.heart { inline-size: 1em; text-align: center; font-size: 13px; color: var(--muted); line-height: 1; }
 .heart[data-on="true"] { color: var(--bad); }
+.heart[data-on="false"] { -webkit-text-stroke: .5px currentColor; }
 .flash-slot {
   flex: none; width: 34px; text-align: right; font-size: 14px; font-weight: 800;
   font-variant-numeric: tabular-nums;

@@ -397,7 +397,7 @@ export function Mission({ region, stage, progress, onFinish, onExit, onResultsEx
             </span>
             <div className="hearts" aria-label={`${hearts} lives left`}>
               {Array.from({ length: HEARTS.boss }, (_, i) => (
-                <span key={i} className="heart" data-on={i < hearts} aria-hidden="true">♥</span>
+                <span key={i} className="heart" data-on={i < hearts} aria-hidden="true">{i < hearts ? "♥" : "♡"}</span>
               ))}
             </div>
           </div>

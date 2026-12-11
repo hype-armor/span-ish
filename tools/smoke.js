@@ -1963,7 +1963,7 @@ async function assertScrolls(page, where) {
 
   /* The boss: a health bar that answers move, and lives that a miss spends. */
   {
-    const context = await browser.newContext({ reducedMotion: 'no-preference' });
+    const context = await browser.newContext({ reducedMotion: 'no-preference', viewport: { width: 280, height: 600 } });
     await noWebfont(context);
     await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
     const open = await context.newPage();
@@ -1980,6 +1980,17 @@ async function assertScrolls(page, where) {
     await open.waitForSelector(".mission.mode-boss", { timeout: 5000 });
     const width = () => open.$eval(".bosshp > i", (e) => parseFloat(e.style.width));
     const hearts = () => open.$$eval(".heart[data-on='true']", (els) => els.length);
+    const lifeWidths = () => open.locator('.heart').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+    const initialLifeWidths = await lifeWidths();
+    const checkLifeShapes = async (remaining, mode) => {
+      const counter = open.locator('.hearts');
+      const glyphs = (await counter.locator('.heart[aria-hidden="true"]').allTextContents()).join('');
+      if (glyphs !== '♥'.repeat(remaining) + '♡'.repeat(3 - remaining) ||
+          await counter.getAttribute('aria-label') !== `${remaining} lives left` ||
+          (await lifeWidths()).join() !== initialLifeWidths.join()) {
+        fail(`the Boss life counter does not show ${remaining} of 3 by shape in ${mode} with stable slots`);
+      } else pass(`the Boss life counter shows ${remaining} of 3 by shape in ${mode}`);
+    };
     const cdp = await context.newCDPSession(open);
     const { root } = await cdp.send('DOM.getDocument');
     const { nodeId } = await cdp.send('DOM.querySelector', { nodeId: root.nodeId, selector: '.bosshp' });
@@ -2000,6 +2011,7 @@ async function assertScrolls(page, where) {
     const startHearts = await hearts();
     if (startHp !== 100) fail(`the boss opened on ${startHp}% health`);
     if (startHearts !== 3) fail(`the boss fight opened with ${startHearts} lives`);
+    await checkLifeShapes(3, 'normal colors');
 
     const answerGender = async (right) => {
       const noun = await open.locator('.mission .prompt').textContent();
@@ -2013,6 +2025,7 @@ async function assertScrolls(page, where) {
     if (await width() !== 100 || await hearts() !== startHearts - 1 || await open.locator('.flash-heal').count()) {
       fail('a miss at full boss health showed healing, changed health, or did not spend one life');
     } else pass('a miss at full boss health spends a life without showing healing');
+    await checkLifeShapes(2, 'normal colors');
     await open.locator('.mission-foot button').click();
 
     await answerGender(true);
@@ -2029,6 +2042,7 @@ async function assertScrolls(page, where) {
       if ((await open.locator('.flash-heal').allTextContents()).join('') !== `+${restored}` || await hp() !== expectedHp || await hearts() !== expectedLives) {
         fail(`boss healing feedback or state is incorrect for +${restored} HP`);
       } else pass(`a miss spends a life and reports +${restored} HP restored`);
+      await checkLifeShapes(expectedLives, 'normal colors');
       await checkMeter(expectedHp);
       if (restored === 7) {
         firstAnimation = await open.evaluateHandle(() => document.querySelector('.flash-heal')?.getAnimations()[0]);
@@ -2057,6 +2071,16 @@ async function assertScrolls(page, where) {
     if (await open.locator('.flash-slot .flash').count() || await hp() !== maxHp || await hearts() !== startHearts) {
       fail('a quick boss retry retains prior feedback or does not reset the fight');
     } else pass('a quick boss retry clears the previous fight’s flash');
+    await open.emulateMedia({ forcedColors: 'active' });
+    if (!await open.evaluate(() => matchMedia('(forced-colors: active)').matches)) fail('forced colors emulation is inactive');
+    await checkLifeShapes(3, 'forced colors');
+    await answerGender(false);
+    await checkLifeShapes(2, 'forced colors');
+    const colors = await open.locator('.heart').evaluateAll((els) => els.map((el) => getComputedStyle(el).color));
+    if (new Set(colors).size !== 1 || await hp() !== maxHp || await hearts() !== 2) {
+      fail('the forced-colors Boss lives test did not exercise the same-color glyphs or preserve fight state');
+    }
+    await assertPageFixed(open, 'the Boss life counter at 280×600');
     await context.close();
   }
 
