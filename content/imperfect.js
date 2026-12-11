@@ -50,6 +50,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "siempre-bici", cue: "siempre", mood: "imp",
+    why: "Iba uses the imperfect to describe a childhood routine: riding to school by bike.",
     sents: [{ s: "De niño siempre ___ en bicicleta a la escuela.", pret: "fui", imp: "iba", t: "As a kid I always rode my bike to school." }],
   },
   {
@@ -70,6 +71,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "todos-los-dias", cue: "todos los días", mood: "imp",
+    why: "Leía uses the imperfect to describe a past routine: reading the newspaper every day.",
     sents: [{ s: "Mi abuelo ___ el periódico todos los días.", pret: "leyó", imp: "leía", t: "My grandfather read the newspaper every day." }],
   },
   {
@@ -100,6 +102,7 @@ window.MX.aspectContrasts = [
   },
   {
     id: "generalmente", cue: "generalmente", mood: "imp",
+    why: "Comprábamos uses the imperfect to describe a past routine: usually shopping at the market.",
     sents: [{ s: "Generalmente ___ en el mercado.", pret: "compramos", imp: "comprábamos", t: "We generally shopped at the market." }],
   },
 ];

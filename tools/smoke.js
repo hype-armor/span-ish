@@ -2931,7 +2931,7 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
-  /* The childhood fear is already present when the puppy arrives. */
+  /* Aspect feedback distinguishes routines from background events. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
     await noWebfont(context);
@@ -2942,7 +2942,17 @@ async function assertScrolls(page, where) {
       window.speechSynthesis.cancel = () => {};
     }, UNLOCKED);
     const tab = await context.newPage();
+    const routineAndBackground = {
+      'siempre-bici': ['Iba uses the imperfect to describe a childhood routine: riding to school by bike.', 'As a kid I always rode my bike to school.'],
+      'todos-los-dias': ['Leía uses the imperfect to describe a past routine: reading the newspaper every day.', 'My grandfather read the newspaper every day.'],
+      generalmente: ['Comprábamos uses the imperfect to describe a past routine: usually shopping at the market.', 'We generally shopped at the market.'],
+      mientras: ['mientras — the state around an event, so the imperfect.', 'While I was making dinner, the phone rang.'],
+    };
     const cases = [
+      ['siempre-bici', 'De niño siempre ', 'en bicicleta a la escuela.', ['fui', 'iba'], 'iba', 'good'],
+      ['todos-los-dias', 'Mi abuelo ', 'el periódico todos los días.', ['leía', 'leyó'], 'leía', 'good'],
+      ['generalmente', 'Generalmente ', 'en el mercado.', ['comprábamos', 'compramos'], 'comprábamos', 'good'],
+      ['mientras', 'Mientras ', 'la cena, sonó el teléfono.', ['preparaba', 'preparé'], 'preparaba', 'good'],
       ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tenía', 'good'],
       ['cuando-nino', 'De niño, ya ', 'mucho miedo a los perros cuando llegó el cachorro.', ['tenía', 'tuve'], 'tuve', 'bad'],
       ['dos-veces', '', 'a Oaxaca dos veces el año pasado.', ['fui', 'iba'], 'fui', 'good'],
@@ -2950,6 +2960,9 @@ async function assertScrolls(page, where) {
       ['empezo', 'La película ', 'a las ocho.', ['empezaba', 'empezó'], 'empezaba', 'bad'],
     ];
     for (const [id, start, end, options, guess, verdict] of cases) {
+      // The two long market choices need a wider viewport with fallback fonts.
+      const width = id === 'generalmente' ? 320 : 280;
+      await tab.setViewportSize({ width, height: 600 });
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
       const stage = tab.locator('.stage-btn[data-mode="ambush"]');
@@ -2969,7 +2982,7 @@ async function assertScrolls(page, where) {
       const mission = tab.locator('.mission.mode-ambush');
       const sentence = await mission.locator('.prompt').textContent();
       const choices = mission.locator('.ambush-opt');
-      if (!sentence.startsWith(start) || !sentence.endsWith(end) || (await choices.allTextContents()).sort().join('|') !== options.join('|')) {
+      if (!sentence.startsWith(start) || !sentence.endsWith(end) || (await choices.allTextContents()).sort().join('|') !== [...options].sort().join('|')) {
         fail(`the aspect card ${id} lacks its intended context or either original choice`);
       }
       const subtitle = mission.locator('.prompt-sub');
@@ -2986,10 +2999,18 @@ async function assertScrolls(page, where) {
           fail('the movie-start card did not preserve the prompt and 7-second countdown');
         }
       }
-      await assertCardFits(tab, `the ${id} aspect prompt at 280×600`);
+      await assertCardFits(tab, `the ${id} aspect prompt at ${width}×600`);
       await choices.getByText(guess, { exact: true }).click();
       if (!await mission.locator(`.verdict-${verdict}`).count()) fail(`${id} graded ${guess} incorrectly`);
       else pass(`${id} ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess} in the stated context`);
+      if (routineAndBackground[id]) {
+        const why = await mission.locator('.feedback .why').textContent();
+        if (why !== routineAndBackground[id].join(' ')) fail(`${id} shows the wrong explanation or translation`);
+        else pass(`${id} explains ${id === 'mientras' ? 'background' : 'the past routine'}`);
+        await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+        if ((await tab.evaluate(() => window.aspectSpeech)).join('|') !== `${start}${guess} ${end}`) fail(`${id} requests the wrong audio`);
+        await assertCardFits(tab, `the ${id} feedback at ${width}×600`);
+      }
       if (id === 'cuando-nino') {
         const why = await mission.locator('.feedback .why').textContent();
         if (!why.includes('the fear was already there when the puppy arrived') || !why.includes('so the imperfect')) {
