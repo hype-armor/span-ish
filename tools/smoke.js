@@ -5614,6 +5614,35 @@ async function assertScrolls(page, where) {
       await assertPageFixed(tab, `La Calle with a hot combo in ${scheme} at 280×600`);
       await mission.getByRole('button', { name: 'Leave this mission', exact: true }).click();
     }
+    // Finish a real Recon from Level 1 to test the result status.
+    const recon = tab.locator('.stage-btn[data-mode="plain"]');
+    const size = Number(await recon.locator('.stage-size').textContent());
+    await recon.click();
+    const reconMission = tab.locator('.mission.mode-plain');
+    for (let i = 0; i < size; i++) {
+      const prompt = await reconMission.locator('.prompt').textContent();
+      if (!answers[prompt]) throw new Error(`missing La Calle answer for ${prompt}`);
+      const input = reconMission.getByRole('textbox', { name: 'Your answer' });
+      await input.fill(answers[prompt]);
+      await input.press('Enter');
+      if (!await reconMission.locator('.verdict-good').count()) fail('the level-up fixture did not grade a correct answer');
+      await reconMission.getByRole('button', { name: i + 1 < size ? 'Next' : 'See results', exact: true }).click();
+    }
+    const levelUp = tab.locator('.result-screen').getByRole('status').filter({ hasText: /^Level 2 — Turista$/ });
+    if (await levelUp.count() !== 1) fail('a full correct Recon does not announce Level 2 and its title');
+    else {
+      for (const scheme of ['light', 'dark']) {
+        await tab.emulateMedia({ colorScheme: scheme });
+        await tab.locator(`.app[data-theme="${scheme}"]`).waitFor();
+        for (const [part, element] of [['level', levelUp], ['title', levelUp.locator('b')]]) {
+          const ratio = contrast(...await element.evaluate(onSolidBackground));
+          const result = `the level-up ${part} has ${ratio.toFixed(2)}:1 contrast in ${scheme} mode`;
+          if (ratio < 4.5) fail(`${result}; need at least 4.5:1`);
+          else pass(result);
+        }
+      }
+      await assertCardFits(tab, 'Recon results with a level-up at 280×600');
+    }
     // Restore the fixed progress snapshot before checking Today.
     await tab.reload();
     await tab.getByRole('button', { name: 'Hoy — Today', exact: true }).click();

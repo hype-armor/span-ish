@@ -663,7 +663,7 @@ body {
 .result-note.good { color: var(--good); font-weight: 600; }
 .levelup {
   display: inline-block; margin: 0 auto; padding: 4px 13px; border-radius: 999px;
-  background: var(--accent-tint); color: var(--accent); font-size: 13px; font-weight: 700;
+  background: var(--accent-tint); color: var(--hud-amber-text); font-size: 13px; font-weight: 700;
   animation: pop .5s cubic-bezier(.3,1.4,.5,1);
 }
 /* Wraps rather than running off the side. Three cells at their minimum plus
