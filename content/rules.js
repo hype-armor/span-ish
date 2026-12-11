@@ -110,7 +110,7 @@ window.MX.ruleSubjunctive = [
       "Take the nosotros form and drop -mos",
       "Take the infinitive and add the future endings"
     ],
-    why: "tengo → teng- → tenga. Any irregularity in the yo form is carried along for free."
+    why: "This is a useful starting point: tengo → teng- → tenga. Stem changes can vary by person: yo pueda, but nosotros podamos."
   },
   {
     q: "-ar verbs in the present subjunctive",

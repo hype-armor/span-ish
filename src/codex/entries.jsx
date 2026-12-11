@@ -245,9 +245,10 @@ export const CODEX = {
       Body: ({ speak }) => (
         <>
           <Lede>
-            One recipe covers nearly everything: take the yo form, drop the -o, flip the vowel — -ar
-            verbs take e, -er and -ir verbs take a. Whatever irregularity the yo form carries comes
-            along for free. Six verbs refuse the recipe outright, and those are the ones to memorize.
+            A useful starting point: take the present yo form, drop the -o, and flip the vowel — -ar
+            verbs take e, -er and -ir verbs take a. For example, tengo → teng- → tenga. Do not copy
+            every stem change into every form: poder gives yo pueda but nosotros podamos.
+            Memorize the six irregular verbs below.
           </Lede>
           <Table head={["Verb", "Subjunctive", "Why"]}>
             {ruleSubjunctiveForms.map((r) => (
