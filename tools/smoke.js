@@ -3122,6 +3122,56 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Preterite poder does not always imply a failed attempt. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => localStorage.setItem('mx-pwa:mx:progress', save), UNLOCKED);
+    const tab = await context.newPage();
+    const openPast = async () => {
+      await tab.goto(base + '/index.html');
+      await tab.click('.map-cell:has(.node-label:text-is("El Pasado")) .node');
+    };
+    const note = `No pude can mean “I couldn't” or “I didn't manage to,” depending on the context.`;
+    await openPast();
+    await tab.locator('.codex-link').click();
+    await tab.getByRole('button', { name: 'Strong preterites', exact: true }).click();
+    const row = tab.getByRole('row').filter({ has: tab.getByRole('button', { name: 'Play poder', exact: true }) });
+    if (await row.getByRole('cell').last().textContent() !== note) fail('the strong preterites table excludes a valid no pude translation');
+    else pass('the strong preterites table allows both no pude translations');
+    for (const id of ['prets:poder', 'pret:poder:pude']) {
+      await openPast();
+      const stage = tab.locator('.stage-btn[data-mode="plain"]');
+      const size = Number(await stage.locator('.stage-size').textContent());
+      await tab.evaluate(async ({ id, size }) => {
+        const { poolFor } = await import('./src/lib/decks.js');
+        const { buildRound } = await import('./src/lib/srs.js');
+        const rng = (seed) => () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+        for (let seed = 1; seed <= 2000; seed++) {
+          Math.random = rng(seed);
+          const [first] = buildRound(poolFor('past', 'plain'), size, {}, Date.now());
+          if (first?.id === id && (id === 'prets:poder' || first.q.endsWith('dormir anoche.'))) {
+            Math.random = rng(seed);
+            return;
+          }
+        }
+        throw new Error(`cannot draw ${id}`);
+      }, { id, size });
+      await stage.click();
+      const mission = tab.locator('.mission');
+      const input = mission.getByRole('textbox', { name: 'Your answer' });
+      await input.fill('pude');
+      await input.press('Enter');
+      const why = await mission.locator('.feedback .why').textContent();
+      const expected = id === 'prets:poder' ? `Stem pud- — pude, pudiste, pudo, pudimos, pudieron. ${note}` :
+        `No pude dormir anoche. — I couldn't sleep last night.`;
+      if (!await mission.locator('.verdict-good').count() || why !== expected) fail(`${id} does not accept and explain pude`);
+      else pass(`${id} accepts and explains pude`);
+      await assertCardFits(tab, `${id} feedback at 280×600`);
+    }
+    await context.close();
+  }
+
   /* Preterite querer can express a wish without saying an attempt happened. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

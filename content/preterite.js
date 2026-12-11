@@ -30,7 +30,7 @@ window.MX.preteriteStems = [
   },
   {
     v: "poder", stem: "pud-", f: "pude, pudiste, pudo, pudimos, pudieron",
-    n: "No pude means didn't manage to, not merely couldn't."
+    n: "No pude can mean “I couldn't” or “I didn't manage to,” depending on the context."
   },
   {
     v: "poner", stem: "pus-", f: "puse, pusiste, puso, pusimos, pusieron",
