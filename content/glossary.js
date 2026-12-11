@@ -30,8 +30,8 @@ window.MX.glossary = [
   {
     term: "subjunctive",
     also: ["subjunctives"],
-    what: "The mood for things wanted, doubted, or not yet real. In practice a fixed set of phrases forces it, which is why this app teaches it as a lookup rather than as a feeling.",
-    ex: "Espero que venga — I hope he comes.",
+    what: "Spanish uses this mood in some clauses about wishes, doubts, or events that have not happened. It also uses it for reactions to facts, not just for uncertainty.",
+    ex: "Espero que venga — I hope he comes. Me alegra que estés aquí — I'm glad you're here.",
   },
   {
     term: "tense",

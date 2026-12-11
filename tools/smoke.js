@@ -1721,8 +1721,9 @@ async function assertScrolls(page, where) {
       pass('the enlarged glossary example is reachable by keyboard');
       const reset = await body.evaluate((el) => { el.scrollTop = 0; return el.scrollTop === 0; });
       if (!reset) fail('the wheel check inherited the keyboard scroll position');
+      const wheelDistance = await body.evaluate((el) => el.scrollHeight);
       await body.hover();
-      await tab.mouse.wheel(0, 800);
+      await tab.mouse.wheel(0, wheelDistance);
       await tab.waitForFunction(isAtEnd, null, { timeout: 3000 });
       pass('the enlarged glossary example is reachable by mouse wheel');
       const after = await geometry();
@@ -2446,6 +2447,8 @@ async function assertScrolls(page, where) {
       ['porque', 'lloviendo.', 'Which form fits?', ['está', 'esté'], 'está', 'good', 'Me quedo en casa porque', 'Me quedo en casa porque está lloviendo.'],
       ['porque', 'lloviendo.', 'Which form fits?', ['está', 'esté'], 'esté', 'bad', 'Me quedo en casa porque', 'Me quedo en casa porque está lloviendo.'],
       ['porque', 'hambre.', 'Which form fits?', ['tengo', 'tenga'], 'tengo', 'good', 'Como porque', 'Como porque tengo hambre.'],
+      ['mealegra', 'aquí.', 'Which form fits?', ['estás', 'estés'], 'estés', 'good', 'Me alegra que'],
+      ['mealegra', 'aquí.', 'Which form fits?', ['estás', 'estés'], 'estás', 'bad', 'Me alegra que'],
     ]) {
       await tab.goto(base + '/index.html');
       await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
@@ -4323,6 +4326,25 @@ async function assertScrolls(page, where) {
       const row = tab.getByRole('row').filter({ has: tab.getByRole('cell', { name: phrase, exact: true }) });
       if (await row.getByRole('cell', { name: mood, exact: true }).count() !== 1) fail(`the trigger table lost the ${mood} reading of ${phrase}`);
     }
+    const moodLink = tab.locator('.codex-body .lede').getByRole('button', { name: 'subjunctive', exact: true }).first();
+    await moodLink.press('Enter');
+    const moodDialog = tab.getByRole('dialog', { name: 'subjunctive', exact: true });
+    const moodExamples = await moodDialog.locator('.gloss-ex').textContent();
+    if (!(await moodDialog.locator('.gloss-what').textContent()).includes('reactions to facts') ||
+        !moodExamples.includes('Espero que venga — I hope he comes.') ||
+        !moodExamples.includes("Me alegra que estés aquí — I'm glad you're here.")) {
+      fail('the subjunctive glossary does not give both the hope and reaction examples');
+    } else pass('the subjunctive glossary explains reactions to facts');
+    const moodExample = moodDialog.locator('.gloss-ex');
+    await moodExample.scrollIntoViewIfNeeded();
+    if (!await moodExample.evaluate((el) => {
+      const frame = el.closest('.gloss-card').getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return rect.top >= Math.max(0, frame.top) - 1 && rect.bottom <= Math.min(innerHeight, frame.bottom) + 1;
+    })) fail('the subjunctive examples are not reachable at 280×360');
+    await tab.keyboard.press('Escape');
+    await moodDialog.waitFor({ state: 'hidden' });
+    if (!await moodLink.evaluate((el) => el === document.activeElement)) fail('closing the subjunctive glossary does not return keyboard focus');
     await tab.getByRole('button', { name: 'In the past', exact: true }).press('Enter');
     const link = tab.getByRole('button', { name: 'trigger', exact: true });
     await link.press('Enter');
