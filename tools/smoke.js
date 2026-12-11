@@ -2511,6 +2511,53 @@ async function assertScrolls(page, where) {
     await context.close();
   }
 
+  /* Both formation paths name -ra before asking the learner to type it. */
+  {
+    const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });
+    await noWebfont(context);
+    await context.addInitScript((save) => {
+      localStorage.setItem('mx-pwa:mx:progress', save);
+      window.formationSpeech = [];
+      window.speechSynthesis.speak = (utterance) => window.formationSpeech.push(utterance.text);
+      window.speechSynthesis.cancel = () => {};
+    }, UNLOCKED);
+    const tab = await context.newPage();
+    for (const [verb, stemForm, ra, se] of [['hablar', 'hablaron', 'hablara', 'hablase'], ['tener', 'tuvieron', 'tuviera', 'tuviese']]) {
+      for (const [guess, verdict] of [[ra, 'good'], [se, 'bad']]) {
+        await tab.goto(base + '/index.html');
+        await tab.click('.map-cell:has(.node-label:text-is("El Subjuntivo")) .node');
+        await tab.evaluate(async (id) => {
+          const { poolFor } = await import('./src/lib/decks.js');
+          const pool = poolFor('subjunctive', 'plain');
+          const index = pool.findIndex((card) => card.id === id);
+          if (index < 0) throw new Error(`missing saved formation card ID: ${id}`);
+          Math.random = () => (index + 0.5) / pool.length;
+        }, `isf:${verb}`);
+        await tab.locator('.stage-btn[data-mode="plain"]').click();
+        const mission = tab.locator('.mission');
+        const subtitle = mission.locator('.prompt-sub');
+        if (await mission.locator('.prompt').textContent() !== verb || !await subtitle.isVisible() ||
+            await subtitle.textContent() !== 'Type the -ra form of the yo imperfect subjunctive') {
+          fail(`the ${verb} formation card does not ask for -ra before grading`);
+        }
+        await assertCardFits(tab, `the ${verb} formation prompt at 280×600`);
+        const input = mission.getByRole('textbox', { name: 'Your answer' });
+        await input.fill(guess);
+        await input.press('Enter');
+        if (!await mission.locator(`.verdict-${verdict}`).count() ||
+            !(await mission.locator('.feedback .why').textContent()).includes(`${stemForm} → drop -ron → ${ra}.`)) {
+          fail(`the ${verb} formation card changed grading or feedback for ${guess}`);
+        } else pass(`the ${verb} formation card ${verdict === 'good' ? 'accepts' : 'rejects'} ${guess}`);
+        if (verdict === 'good') {
+          await mission.getByRole('button', { name: 'Hear it', exact: true }).click();
+          if ((await tab.evaluate(() => window.formationSpeech)).join('|') !== ra) fail(`the ${verb} card requests the wrong speech text`);
+        }
+        await assertCardFits(tab, `the ${verb} formation feedback at 280×600`);
+      }
+    }
+    await context.close();
+  }
+
   /* A past purpose and a present aim can call for different subjunctive forms. */
   {
     const context = await browser.newContext({ viewport: { width: 280, height: 600 }, reducedMotion: 'reduce' });

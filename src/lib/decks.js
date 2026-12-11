@@ -311,7 +311,7 @@ function subjunctiveDeck() {
 
   const formationCards = [...content.imperfectSubjunctiveRegular, ...fromPreterite].map((v) => ({
     id: "isf:" + v.v, kind: "type", mod: "subjunctive",
-    q: v.v, sub: "Type the yo imperfect subjunctive",
+    q: v.v, sub: "Type the -ra form of the yo imperfect subjunctive",
     a: v.a, canon: v.a, audio: v.a,
     why: `${v.ellos} → drop -ron → ${v.a}. The ellos preterite is the whole recipe.`,
   }));
